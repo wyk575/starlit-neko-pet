@@ -1,0 +1,97 @@
+<Window x:Class="StarlitNekoPet.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="星夜猫耳桌宠"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        Topmost="True"
+        ShowInTaskbar="False"
+        ResizeMode="NoResize"
+        Width="330"
+        Height="370"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True">
+    <Grid Background="{x:Null}">
+        <!-- Particle layer (click-through) -->
+        <Canvas x:Name="ParticleCanvas" IsHitTestVisible="False" Background="{x:Null}" />
+
+        <!-- Starlit frosted speech bubble -->
+        <Grid x:Name="BubbleContainer"
+              VerticalAlignment="Top"
+              HorizontalAlignment="Center"
+              Margin="10,6,10,0"
+              MaxWidth="285"
+              Opacity="0"
+              IsHitTestVisible="False">
+            <Grid.RenderTransform>
+                <TranslateTransform x:Name="BubbleTranslate" Y="10" />
+            </Grid.RenderTransform>
+            <StackPanel>
+                <Border CornerRadius="16"
+                        Padding="14,10"
+                        BorderThickness="1.4"
+                        Background="#EB171533">
+                    <Border.BorderBrush>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                            <GradientStop Color="#7CD8FF" Offset="0" />
+                            <GradientStop Color="#B38CFF" Offset="0.5" />
+                            <GradientStop Color="#FF8EC7" Offset="1" />
+                        </LinearGradientBrush>
+                    </Border.BorderBrush>
+                    <Border.Effect>
+                        <DropShadowEffect Color="#9B7BFF" BlurRadius="16" ShadowDepth="0" Opacity="0.55" />
+                    </Border.Effect>
+                    <TextBlock x:Name="BubbleText"
+                               Text=""
+                               Foreground="#F6F3FF"
+                               FontFamily="Microsoft YaHei UI, Segoe UI"
+                               FontSize="12.8"
+                               LineHeight="19"
+                               TextWrapping="Wrap"
+                               TextAlignment="Center" />
+                </Border>
+                <!-- Bubble tail triangle -->
+                <Polygon Points="0,0 14,0 7,9"
+                         HorizontalAlignment="Center"
+                         Margin="0,-1,0,0"
+                         Fill="#EB171533"
+                         Stroke="#B38CFF"
+                         StrokeThickness="1.1" />
+            </StackPanel>
+        </Grid>
+
+        <!-- Catgirl sprite (only this element captures mouse hits) -->
+        <Border x:Name="SpriteHost"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Bottom"
+                Margin="0,0,0,4"
+                Width="210"
+                Height="210"
+                Background="{x:Null}"
+                Cursor="Hand">
+            <Image x:Name="PetImage"
+                   Stretch="Uniform"
+                   RenderOptions.BitmapScalingMode="HighQuality"
+                   RenderTransformOrigin="0.5,0.96"
+                   IsHitTestVisible="True"
+                   MouseEnter="PetImage_MouseEnter"
+                   MouseLeave="PetImage_MouseLeave"
+                   MouseLeftButtonDown="PetImage_MouseLeftButtonDown"
+                   MouseMove="PetImage_MouseMove"
+                   MouseLeftButtonUp="PetImage_MouseLeftButtonUp"
+                   MouseRightButtonUp="PetImage_MouseRightButtonUp">
+                <Image.RenderTransform>
+                    <TransformGroup>
+                        <ScaleTransform x:Name="PetScale" ScaleX="1" ScaleY="1" />
+                        <RotateTransform x:Name="PetRotate" Angle="0" />
+                        <TranslateTransform x:Name="PetTranslate" X="0" Y="0" />
+                    </TransformGroup>
+                </Image.RenderTransform>
+                <Image.Effect>
+                    <DropShadowEffect Color="#0E0B24" BlurRadius="14" ShadowDepth="3" Opacity="0.45" />
+                </Image.Effect>
+            </Image>
+        </Border>
+    </Grid>
+</Window>

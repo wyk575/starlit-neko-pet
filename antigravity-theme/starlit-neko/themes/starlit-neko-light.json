@@ -1,0 +1,57 @@
+{
+  "id": "starlit-neko-light",
+  "label": "星夜猫耳",
+  "mode": "light",
+  "seeds": {
+    "background": "#F7F5FF",
+    "foreground": "#221B3A",
+    "primary": "#634AE8",
+    "primaryForeground": "#FFFFFF",
+    "codeForeground": "#A2287A",
+    "sidebar": "#EFEBFD",
+    "sidebarStrong": "#E7E1FB",
+    "card": "#FFFFFFEB",
+    "cardStrong": "#FFFFFF",
+    "homeGlow": "#8E75FF33",
+    "border": "#6E56CF26",
+    "borderStrong": "#6E56CF4D",
+    "cardBorder": "#8A6EE830",
+    "cardBorderStrong": "#7858E059",
+    "link": "#2B5FD9",
+    "success": "#0E7C66",
+    "warning": "#9A6000",
+    "error": "#C42466"
+  },
+  "syntax": {
+    "comment": "#766D99",
+    "punctuation": "#5B527A",
+    "property": "#1E60A8",
+    "deleted": "#C42466",
+    "inserted": "#0E7C66",
+    "tag": "#B82978",
+    "constant": "#9A5A00",
+    "number": "#B35200",
+    "string": "#117A60",
+    "attrName": "#6B3FA0",
+    "builtin": "#1E60A8",
+    "operator": "#9A3292",
+    "variable": "#282046",
+    "attrValue": "#14755E",
+    "keyword": "#6D35D9",
+    "function": "#2955C8",
+    "className": "#965E00",
+    "regex": "#BD2A74"
+  },
+  "wallpapers": {
+    "home": {
+      "src": "assets/home-light.webp",
+      "rendering": "auto",
+      "opacity": 0.90
+    },
+    "chat": {
+      "src": "assets/chat-light.webp",
+      "rendering": "auto",
+      "opacity": 0.48
+    }
+  }
+}

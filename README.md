@@ -1,0 +1,111 @@
+# 星夜猫耳 (Starlit Neko)
+
+![Platform](https://img.shields.io/badge/Platform-Windows%2010%2F11%20%7C%20Antigravity-9b7bff)
+![Runtime](https://img.shields.io/badge/.NET-10.0%20WPF-634ae8)
+![License](https://img.shields.io/badge/Code%20License-MIT-6ee7c8)
+![Assets](https://img.shields.io/badge/Assets-CC%20BY--NC--SA%204.0-ff7aa8)
+
+灵感源自星夜猫耳少女插画的开源二次元陪伴全家桶：**Windows 原生可互动 Q 版桌宠** + **Antigravity 深浅双套星空皮肤插件**。
+
+- **零 NuGet 外部依赖**，纯原生 `.NET 10 WPF` + 透明穿透置顶小窗，轻巧丝滑。
+- **声画同步**：内置 **34 句软萌中文猫娘语音 + 10 种水晶星光风铃**，猫猫嘴里说的与头顶星夜磨砂气泡 100% 同步。
+- **双手扒边框探头**：把猫猫拖到屏幕最左或最右边缘，她会双手扒住边框微斜偷看你，点一下才滑出来打招呼！
+
+---
+
+## 效果预览
+
+### 1. 桌宠全套 11+1 精抠透明动作
+![Starlit Neko Sprites Showcase](docs/sprites-showcase.png)
+
+### 2. 专属「双手扒屏幕边框」微斜探头效果
+![Starlit Neko Edge Peek Showcase](docs/peek-showcase.png)
+
+### 3. Antigravity「星夜猫耳」深浅双套皮肤
+| 星夜深色首页 | 月光浅色首页 |
+| :---: | :---: |
+| ![Home Dark](docs/theme-home-dark.webp) | ![Home Light](docs/theme-home-light.webp) |
+
+| 右下角猫猫陪伴聊天背景 |
+| :---: |
+| ![Chat Dark](docs/theme-chat-dark.webp) |
+
+---
+
+## 核心特性
+
+### Windows 独立互动桌宠 (`src/StarlitNekoPet`)
+- **12 套精抠透明立绘**：元气待机、自然眨眼帧、开心跳跃、害羞脸红、蜷缩打盹（头身比例已统一对齐）、拎起悬空、Wink 比心飞吻、捧星光鲷鱼烧啃啃、伸懒腰打哈欠、戳下巴歪头好奇、挥手迈小碎步、以及专属双手扒边框探头图。
+- **物理与自然动态**：
+  - 60fps 阻尼弹簧压扁回弹、真实重力抛物线二连跳、2.5D 原地 360° 转圈；
+  - 每 3~5 秒自然眨眼（带俏皮连眨两下）；
+  - 可开关的**沿任务栏自主迈小碎步散步**与静音日常小动作（伸懒腰、偷啃鱼干、歪头张望）。
+- **互动玩法一览**：
+
+| 操作 | 效果 |
+| :--- | :--- |
+| 左键单击猫猫 | 随机触发不重复活泼动作（二连跳 / 害羞扭捏 / 转圈飞吻 / 挥手 / 歪头），同步播放猫娘语音 + 风铃 + 爱心星光粒子 |
+| 2.2 秒内连摸 5 下 | 触发超级连击彩蛋：彩虹星星雨 + 转圈高跳 + 暴击撒娇语音 |
+| 按住拖动 | 切换“被拎起”萌姿并带物理阻尼钟摆摇晃 |
+| 贴到屏幕最左 / 右边缘松手 | 自动吸附扒住边框、只露上半身微微斜着偷看；悬停只会悄悄多探 6px，**左键点击才滑出打招呼**，移开 4 秒后缩回 |
+| 右键猫猫 / 系统托盘 | 投喂星光小鱼干、比心、听情话、动作展示（含哄猫猫睡觉）、贴边探头、开关自动散步/边缘吸附/置顶/音效、三档音量、迷你/标准/大号体型、编辑情话词库 |
+
+- **自定义台词**：直接编辑 `quotes.json`（UTF-8）即可增改台词，保存即热生效。
+
+### Antigravity 主题皮肤 (`antigravity-theme/starlit-neko`)
+- 深浅双套预设（同组名 `星夜猫耳`）：深空靛蓝星夜配色 + 月光淡紫白护眼配色 + 定制星空语法高亮。
+- 16:9 宽屏首页壁纸 + 右下角探头猫猫聊天背景，全平台（Windows / macOS / Linux）通用。
+
+---
+
+## 快速使用
+
+### 方式一：普通用户直接下载（免安装 .NET / Python）
+前往本仓库 **Releases** 页面下载 `StarlitNeko-Portable-win-x64.zip`，完整解压后：
+- **启动桌宠**：双击 `星夜猫耳桌宠\StarlitNekoPet.exe` 即可直接运行（Windows 10 / 11 64 位通用）。
+- **安装皮肤**：双击 `Antigravity皮肤插件\一键安装皮肤到Antigravity.bat`，然后打开 Antigravity 到插件页或 **Settings > Appearance > Preset** 选择「星夜猫耳」点击 **Apply**。
+
+### 方式二：手动安装 Antigravity 皮肤（全平台）
+将仓库中的 `antigravity-theme/starlit-neko` 文件夹复制到：
+- **Windows**：`%USERPROFILE%\.gemini\config\plugins\starlit-neko\`
+- **macOS / Linux**：`~/.gemini/config/plugins/starlit-neko/`
+
+重启或刷新 Antigravity 后，在 **Settings > Appearance > Preset** 中启用「星夜猫耳」。
+
+### 方式三：开发者从源码编译与打包
+环境要求：Windows 10/11 + [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)。
+
+```powershell
+# 编译并运行
+dotnet run --project src/StarlitNekoPet/StarlitNekoPet.csproj -c Release
+
+# 发布免环境单文件绿色版
+dotnet publish src/StarlitNekoPet/StarlitNekoPet.csproj `
+  -c Release -r win-x64 --self-contained true `
+  -p:PublishSingleFile=true `
+  -p:IncludeNativeLibrariesForSelfExtract=true `
+  -p:EnableCompressionInSingleFile=true `
+  -p:DebugType=none -p:DebugSymbols=false `
+  -o dist/StarlitNekoPet
+```
+
+---
+
+## 仓库目录与工具
+
+```text
+├── src/StarlitNekoPet/       # .NET 10 WPF 桌宠源码、12 张透明立绘、44 个音效及词库
+├── antigravity-theme/        # Antigravity「星夜猫耳」双套皮肤插件与 Windows 一键安装脚本
+├── tools/
+│   ├── SpriteProcessor/      # 离线 C# 绿幕 Flood-Fill + Despill 抠图与比例对齐/质检工具
+│   └── generate_sounds.py    # 合成水晶星光风铃 + edge-tts 批量生成语音与字幕索引脚本
+├── docs/                     # README 展示预览图
+└── .github/workflows/        # Push v* 标签自动打包并发布 Release 的 GitHub Actions
+```
+
+---
+
+## 开源协议与声明
+
+- **代码与配置脚本**：采用 [MIT License](LICENSE) 开源。
+- **美术与语音素材**：仓库内的角色立绘、壁纸、合成语音及音效素材为 AI 辅助创作生成，采用 **CC BY-NC-SA 4.0** 协议共享，仅供个人学习、欣赏与非商业交流，请勿用于任何商业用途。

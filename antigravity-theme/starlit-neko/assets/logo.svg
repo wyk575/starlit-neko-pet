@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <defs>
+    <radialGradient id="bgGlow" cx="50%" cy="38%" r="60%">
+      <stop offset="0%" stop-color="#302763" />
+      <stop offset="65%" stop-color="#171436" />
+      <stop offset="100%" stop-color="#0D0B21" />
+    </radialGradient>
+    <linearGradient id="rimGrad" x1="15%" y1="10%" x2="85%" y2="90%">
+      <stop offset="0%" stop-color="#7CD8FF" />
+      <stop offset="48%" stop-color="#B38CFF" />
+      <stop offset="100%" stop-color="#FF8BC8" />
+    </linearGradient>
+    <linearGradient id="hairGrad" x1="20%" y1="15%" x2="85%" y2="90%">
+      <stop offset="0%" stop-color="#79B4FF" />
+      <stop offset="45%" stop-color="#A68BFF" />
+      <stop offset="100%" stop-color="#F693D8" />
+    </linearGradient>
+    <linearGradient id="earInner" x1="50%" y1="0%" x2="50%" y2="100%">
+      <stop offset="0%" stop-color="#FFD4EC" />
+      <stop offset="100%" stop-color="#FFA6D2" />
+    </linearGradient>
+    <linearGradient id="starGold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFF0A8" />
+      <stop offset="55%" stop-color="#F9CA6B" />
+      <stop offset="100%" stop-color="#FFA66B" />
+    </linearGradient>
+    <linearGradient id="starPink" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFD0EC" />
+      <stop offset="100%" stop-color="#FF78B4" />
+    </linearGradient>
+  </defs>
+
+  <!-- Outer badge with ~10% margin -->
+  <circle cx="64" cy="64" r="51" fill="url(#bgGlow)" stroke="url(#rimGrad)" stroke-width="3.5" />
+  <circle cx="64" cy="64" r="46" fill="none" stroke="#FFFFFF" stroke-opacity="0.14" stroke-width="1" />
+
+  <!-- Subtle starry arc dots -->
+  <circle cx="34" cy="36" r="1.6" fill="#FFFFFF" fill-opacity="0.8" />
+  <circle cx="96" cy="40" r="1.4" fill="#A6E2FF" fill-opacity="0.85" />
+  <circle cx="29" cy="70" r="1.2" fill="#F9CA6B" fill-opacity="0.85" />
+  <circle cx="99" cy="78" r="1.5" fill="#FF9ED2" fill-opacity="0.85" />
+  <circle cx="64" cy="24" r="1.2" fill="#FFFFFF" fill-opacity="0.7" />
+
+  <!-- Stylized cat-ear head silhouette -->
+  <path d="M35 66
+           L30 37 C30 33 34 31 37 33 L52 46
+           C56 44 60 43.5 64 43.5 C68 43.5 72 44 76 46
+           L91 33 C94 31 98 33 98 37 L93 66
+           C93 83 80 94 64 94 C48 94 35 83 35 66 Z"
+        fill="url(#hairGrad)" stroke="#FFFFFF" stroke-opacity="0.45" stroke-width="1.5" stroke-linejoin="round" />
+
+  <!-- Inner ears -->
+  <path d="M36 52 L35 39 L47 48 Z" fill="url(#earInner)" fill-opacity="0.92" />
+  <path d="M92 52 L93 39 L81 48 Z" fill="url(#earInner)" fill-opacity="0.92" />
+
+  <!-- Ahoge curl -->
+  <path d="M62 44 C61 36 67 30 73 32 C68 33 66 37 67 43.5" fill="none" stroke="#B8D2FF" stroke-width="3" stroke-linecap="round" />
+
+  <!-- Heterochromia glowing eyes -->
+  <ellipse cx="52" cy="70" rx="5.6" ry="6.4" fill="#1D1233" />
+  <ellipse cx="52" cy="70.5" rx="4.2" ry="4.8" fill="url(#starPink)" />
+  <circle cx="50.5" cy="68.3" r="1.7" fill="#FFFFFF" />
+
+  <ellipse cx="76" cy="70" rx="5.6" ry="6.4" fill="#1D1233" />
+  <ellipse cx="76" cy="70.5" rx="4.2" ry="4.8" fill="url(#starGold)" />
+  <circle cx="74.5" cy="68.3" r="1.7" fill="#FFFFFF" />
+
+  <!-- Four-point star hairpin -->
+  <path d="M84 44 L86.3 50.2 L92.5 52.5 L86.3 54.8 L84 61 L81.7 54.8 L75.5 52.5 L81.7 50.2 Z"
+        fill="url(#starGold)" stroke="#FFF8DC" stroke-width="0.9" stroke-linejoin="round" />
+
+  <!-- Tiny sparkle accents -->
+  <path d="M27 52 L28.4 55.6 L32 57 L28.4 58.4 L27 62 L25.6 58.4 L22 57 L25.6 55.6 Z"
+        fill="#7CD8FF" />
+  <path d="M64 97 L65.3 100.3 L68.6 101.6 L65.3 102.9 L64 106.2 L62.7 102.9 L59.4 101.6 L62.7 100.3 Z"
+        fill="#FF96C8" />
+</svg>
