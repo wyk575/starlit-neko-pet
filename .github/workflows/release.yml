@@ -44,6 +44,28 @@ jobs:
           Copy-Item "LICENSE" "dist/bundle/LICENSE"
           Compress-Archive -Path "dist/bundle/*" -DestinationPath "dist/StarlitNeko-Portable-win-x64.zip" -CompressionLevel Optimal
 
+      - name: Verify release archive contents
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $zip = [System.IO.Compression.ZipFile]::OpenRead("dist/StarlitNeko-Portable-win-x64.zip")
+          try {
+            $forbidden = @()
+            foreach ($entry in $zip.Entries) {
+              $n = $entry.FullName.Replace('\', '/')
+              if ($n -match '(?i)(\.pdb|\.log|\.dmp|\.dump|\.env(\.|$)|\.tmp|\.bak|\.old|\.local\.json|(^|/)settings\.json$|(^|/)(\.vs|\.vscode|\.idea|\.codex|\.claude|\.cursor)/)') {
+                $forbidden += $n
+              }
+            }
+            Write-Host "Checked $($zip.Entries.Count) archive entries."
+            if ($forbidden.Count -gt 0) {
+              Write-Error "Forbidden files found in release archive: $($forbidden -join ', ')"
+              exit 1
+            }
+          } finally {
+            $zip.Dispose()
+          }
+
       - name: Upload workflow artifact
         uses: actions/upload-artifact@v4
         with:

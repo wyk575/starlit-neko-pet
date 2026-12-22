@@ -23,3 +23,38 @@ Desktop.ini
 .DS_Store
 *.zip
 *.7z
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Secrets and certificates
+*.pem
+*.key
+*.pfx
+*.p12
+secrets.json
+credentials.json
+
+# Local configuration
+appsettings.Local.json
+*.local.json
+
+# Logs and crash dumps
+*.log
+*.dmp
+*.dump
+logs/
+
+# IDE and AI development tools
+.idea/
+.vscode/
+.codex/
+.claude/
+.cursor/
+
+# Temporary files
+*.tmp
+*.bak
+*.old

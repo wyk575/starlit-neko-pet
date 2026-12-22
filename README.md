@@ -50,7 +50,7 @@
 | 贴到屏幕最左 / 右边缘松手 | 自动吸附扒住边框、只露上半身微微斜着偷看；悬停只会悄悄多探 6px，**左键点击才滑出打招呼**，移开 4 秒后缩回 |
 | 右键猫猫 / 系统托盘 | 投喂星光小鱼干、比心、听情话、动作展示（含哄猫猫睡觉）、贴边探头、开关自动散步/边缘吸附/置顶/音效、三档音量、迷你/标准/大号体型、编辑情话词库 |
 
-- **自定义台词**：直接编辑 `quotes.json`（UTF-8）即可增改台词，保存即热生效。
+- **自定义私人台词与配置隔离**：默认台词随程序发布（`quotes.json`），个人偏好与私人台词自动保存在 `%LOCALAPPDATA%\StarlitNekoPet\`（`settings.json` 与 `quotes.local.json`），右键点击「编辑私人台词」会自动创建本地副本，不污染程序目录、保存即热生效。如需纯绿色便携模式，可在 `.exe` 同级目录新建一个名为 `portable.mode` 的空文件。
 
 ### Antigravity 主题皮肤 (`antigravity-theme/starlit-neko`)
 - 深浅双套预设（同组名 `星夜猫耳`）：深空靛蓝星夜配色 + 月光淡紫白护眼配色 + 定制星空语法高亮。
@@ -98,10 +98,28 @@ dotnet publish src/StarlitNekoPet/StarlitNekoPet.csproj `
 ├── antigravity-theme/        # Antigravity「星夜猫耳」双套皮肤插件与 Windows 一键安装脚本
 ├── tools/
 │   ├── SpriteProcessor/      # 离线 C# 绿幕 Flood-Fill + Despill 抠图与比例对齐/质检工具
-│   └── generate_sounds.py    # 合成水晶星光风铃 + edge-tts 批量生成语音与字幕索引脚本
+│   ├── generate_sounds.py    # 合成水晶星光风铃 + edge-tts 批量生成语音与字幕索引脚本
+│   └── pre_release_check.py  # 发布前隐私、密钥、媒体元数据与发布包自动安检脚本
 ├── docs/                     # README 展示预览图
 └── .github/workflows/        # Push v* 标签自动打包并发布 Release 的 GitHub Actions
 ```
+
+---
+
+## 🔒 隐私说明 / Privacy
+
+星夜猫猫桌宠采用本地运行模式，重视用户隐私。
+
+- 无需注册或登录账号。
+- 桌宠核心功能无需联网即可使用。
+- 不收集或上传用户个人信息。
+- 不包含广告、用户行为统计或遥测服务。
+- 用户偏好设置及自定义台词仅保存在本地（默认位于 `%LOCALAPPDATA%\StarlitNekoPet\`）。
+- 不读取或上传用户的剪贴板内容。
+
+用户可以通过删除本地配置文件清除个人设置。
+
+本项目的源代码公开，欢迎检查和监督。
 
 ---
 

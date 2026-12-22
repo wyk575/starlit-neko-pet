@@ -65,6 +65,7 @@ public partial class MainWindow : Window
     private static readonly int[] SizePresets = [160, 210, 270];
 
     private readonly string _baseDir;
+    private readonly string _userDataDir;
     private readonly string _settingsPath;
     private readonly QuoteManager _quotes;
     private readonly SoundManager _sound;
@@ -162,8 +163,10 @@ public partial class MainWindow : Window
         InitializeComponent();
 
         _baseDir = AppContext.BaseDirectory;
-        _settingsPath = Path.Combine(_baseDir, "settings.json");
-        _quotes = new QuoteManager(_baseDir);
+        _userDataDir = ResolveUserDataDir(_baseDir);
+        _settingsPath = Path.Combine(_userDataDir, "settings.json");
+        MigrateLegacySettingsIfNeeded();
+        _quotes = new QuoteManager(Path.Combine(_baseDir, "quotes.json"), _userDataDir);
         _sound = new SoundManager(_baseDir);
 
         LoadSprites();
@@ -287,6 +290,36 @@ public partial class MainWindow : Window
             PetImage.Source = bmp;
         else if (_sprites.TryGetValue(PetState.Idle, out var fallback))
             PetImage.Source = fallback;
+    }
+
+    private static string ResolveUserDataDir(string baseDir)
+    {
+        // Optional portable mode: place an empty 'portable.mode' file beside the exe
+        if (File.Exists(Path.Combine(baseDir, "portable.mode")))
+            return baseDir;
+
+        string dir = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "StarlitNekoPet");
+        Directory.CreateDirectory(dir);
+        return dir;
+    }
+
+    private void MigrateLegacySettingsIfNeeded()
+    {
+        try
+        {
+            if (string.Equals(_userDataDir, _baseDir, StringComparison.OrdinalIgnoreCase)) return;
+            string legacyPath = Path.Combine(_baseDir, "settings.json");
+            if (!File.Exists(_settingsPath) && File.Exists(legacyPath))
+            {
+                File.Copy(legacyPath, _settingsPath, overwrite: false);
+            }
+        }
+        catch
+        {
+            // Ignore migration IO errors
+        }
     }
 
     private void LoadSettings()
@@ -1328,14 +1361,15 @@ public partial class MainWindow : Window
     {
         try
         {
-            Process.Start(new ProcessStartInfo("notepad.exe", $"\"{_quotes.QuotesPath}\"")
+            string userQuotes = _quotes.EnsureUserQuotesFile();
+            Process.Start(new ProcessStartInfo("notepad.exe", $"\"{userQuotes}\"")
             {
                 UseShellExecute = true
             });
         }
         catch (Exception ex)
         {
-            MessageBox.Show($"无法打开词库文件：{ex.Message}", "星夜猫耳桌宠");
+            MessageBox.Show($"无法打开私人台词文件：{ex.Message}", "星夜猫耳桌宠");
         }
     }
 
@@ -1443,7 +1477,7 @@ public partial class MainWindow : Window
         menu.Items.Add(_wpfToggleVisItem);
 
         menu.Items.Add(new Separator());
-        menu.Items.Add(MakeWpfItem("编辑情话词库 (quotes.json)", (_, _) => OpenQuotesFile()));
+        menu.Items.Add(MakeWpfItem("编辑私人台词 (quotes.local.json)", (_, _) => OpenQuotesFile()));
         menu.Items.Add(MakeWpfItem("退出桌宠", (_, _) => ExitApp()));
 
         _wpfMenu = menu;
@@ -1550,7 +1584,7 @@ public partial class MainWindow : Window
         trayMenu.Items.Add(_trayToggleVisItem);
 
         trayMenu.Items.Add(new Forms.ToolStripSeparator());
-        trayMenu.Items.Add("编辑情话词库 (quotes.json)", null, (_, _) => Dispatcher.Invoke(OpenQuotesFile));
+        trayMenu.Items.Add("编辑私人台词 (quotes.local.json)", null, (_, _) => Dispatcher.Invoke(OpenQuotesFile));
         trayMenu.Items.Add("退出桌宠", null, (_, _) => Dispatcher.Invoke(ExitApp));
 
         _notifyIcon = new Forms.NotifyIcon

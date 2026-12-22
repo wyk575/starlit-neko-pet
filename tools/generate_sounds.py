@@ -247,6 +247,7 @@ async def make_voices() -> None:
                 [
                     "ffmpeg", "-y", "-i", mp3_path,
                     "-af", af,
+                    "-map_metadata", "-1", "-fflags", "+bitexact",
                     "-ar", "44100", "-ac", "1", "-c:a", "pcm_s16le",
                     wav_path,
                 ],

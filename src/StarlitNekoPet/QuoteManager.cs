@@ -24,44 +24,115 @@ public sealed class QuoteBook
 
 public sealed class QuoteManager
 {
-    private readonly string _path;
+    private static readonly JsonSerializerOptions ReadOptions = new()
+    {
+        PropertyNameCaseInsensitive = true,
+        ReadCommentHandling = JsonCommentHandling.Skip,
+        AllowTrailingCommas = true
+    };
+
+    private readonly string _defaultPath;
+    private readonly string _userPath;
     private readonly Random _rng = new();
     private readonly Dictionary<string, string> _lastPicked = new();
-    private QuoteBook _book = new();
-    private DateTime _lastWriteUtc = DateTime.MinValue;
 
-    public string QuotesPath => _path;
+    private QuoteBook _mergedBook = new();
+    private DateTime _lastDefaultWriteUtc = DateTime.MinValue;
+    private DateTime _lastUserWriteUtc = DateTime.MinValue;
+    private bool _lastUserExisted;
 
-    public QuoteManager(string baseDir)
+    public string DefaultQuotesPath => _defaultPath;
+    public string UserQuotesPath => _userPath;
+
+    public QuoteManager(string defaultQuotesPath, string userDataDir)
     {
-        _path = Path.Combine(baseDir, "quotes.json");
+        _defaultPath = defaultQuotesPath;
+        Directory.CreateDirectory(userDataDir);
+        _userPath = Path.Combine(userDataDir, "quotes.local.json");
         ReloadIfNeeded(force: true);
+    }
+
+    public string EnsureUserQuotesFile()
+    {
+        string? dir = Path.GetDirectoryName(_userPath);
+        if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+
+        if (!File.Exists(_userPath))
+        {
+            if (File.Exists(_defaultPath))
+            {
+                File.Copy(_defaultPath, _userPath, overwrite: false);
+            }
+            else
+            {
+                string json = JsonSerializer.Serialize(_mergedBook, new JsonSerializerOptions { WriteIndented = true });
+                File.WriteAllText(_userPath, json);
+            }
+        }
+        return _userPath;
+    }
+
+    private static QuoteBook? TryReadBook(string path)
+    {
+        try
+        {
+            if (!File.Exists(path)) return null;
+            string json = File.ReadAllText(path);
+            return JsonSerializer.Deserialize<QuoteBook>(json, ReadOptions);
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private static List<string> PickOverride(List<string>? userList, List<string>? defaultList)
+    {
+        if (userList is { Count: > 0 }) return userList;
+        return defaultList ?? [];
     }
 
     public void ReloadIfNeeded(bool force = false)
     {
-        try
+        bool defaultExists = File.Exists(_defaultPath);
+        bool userExists = File.Exists(_userPath);
+        DateTime defWrite = defaultExists ? File.GetLastWriteTimeUtc(_defaultPath) : DateTime.MinValue;
+        DateTime usrWrite = userExists ? File.GetLastWriteTimeUtc(_userPath) : DateTime.MinValue;
+
+        if (!force
+            && defWrite == _lastDefaultWriteUtc
+            && usrWrite == _lastUserWriteUtc
+            && userExists == _lastUserExisted)
         {
-            if (!File.Exists(_path)) return;
-            var writeUtc = File.GetLastWriteTimeUtc(_path);
-            if (!force && writeUtc <= _lastWriteUtc) return;
-            string json = File.ReadAllText(_path);
-            var loaded = JsonSerializer.Deserialize<QuoteBook>(json, new JsonSerializerOptions
-            {
-                PropertyNameCaseInsensitive = true,
-                ReadCommentHandling = JsonCommentHandling.Skip,
-                AllowTrailingCommas = true
-            });
-            if (loaded != null)
-            {
-                _book = loaded;
-                _lastWriteUtc = writeUtc;
-            }
+            return;
         }
-        catch
+
+        var defBook = TryReadBook(_defaultPath) ?? new QuoteBook();
+        var usrBook = userExists ? TryReadBook(_userPath) : null;
+
+        // If user edited invalid JSON temporarily, fall back cleanly to default book (or previous valid merge)
+        _mergedBook = new QuoteBook
         {
-            // Keep previous quotes if user temporarily saved invalid JSON
-        }
+            Pet = PickOverride(usrBook?.Pet, defBook.Pet),
+            Shy = PickOverride(usrBook?.Shy, defBook.Shy),
+            Sweet = PickOverride(usrBook?.Sweet, defBook.Sweet),
+            Wink = PickOverride(usrBook?.Wink, defBook.Wink),
+            Eat = PickOverride(usrBook?.Eat, defBook.Eat),
+            Stretch = PickOverride(usrBook?.Stretch, defBook.Stretch),
+            Curious = PickOverride(usrBook?.Curious, defBook.Curious),
+            Wave = PickOverride(usrBook?.Wave, defBook.Wave),
+            Peek = PickOverride(usrBook?.Peek, defBook.Peek),
+            Combo = PickOverride(usrBook?.Combo, defBook.Combo),
+            Coding = PickOverride(usrBook?.Coding, defBook.Coding),
+            Night = PickOverride(usrBook?.Night, defBook.Night),
+            Wake = PickOverride(usrBook?.Wake, defBook.Wake),
+            Sleep = PickOverride(usrBook?.Sleep, defBook.Sleep),
+            Drag = PickOverride(usrBook?.Drag, defBook.Drag),
+        };
+
+        _lastDefaultWriteUtc = defWrite;
+        _lastUserWriteUtc = usrWrite;
+        _lastUserExisted = userExists;
     }
 
     public string Pick(string category)
@@ -69,26 +140,26 @@ public sealed class QuoteManager
         ReloadIfNeeded();
         List<string> pool = category switch
         {
-            "pet" => _book.Pet,
-            "shy" => _book.Shy,
-            "sweet" => _book.Sweet,
-            "wink" => _book.Wink,
-            "eat" => _book.Eat,
-            "stretch" => _book.Stretch,
-            "curious" => _book.Curious,
-            "wave" => _book.Wave,
-            "peek" => _book.Peek,
-            "combo" => _book.Combo,
-            "coding" => _book.Coding,
-            "night" => _book.Night,
-            "wake" => _book.Wake,
-            "sleep" => _book.Sleep,
-            "drag" => _book.Drag,
-            _ => _book.Sweet
+            "pet" => _mergedBook.Pet,
+            "shy" => _mergedBook.Shy,
+            "sweet" => _mergedBook.Sweet,
+            "wink" => _mergedBook.Wink,
+            "eat" => _mergedBook.Eat,
+            "stretch" => _mergedBook.Stretch,
+            "curious" => _mergedBook.Curious,
+            "wave" => _mergedBook.Wave,
+            "peek" => _mergedBook.Peek,
+            "combo" => _mergedBook.Combo,
+            "coding" => _mergedBook.Coding,
+            "night" => _mergedBook.Night,
+            "wake" => _mergedBook.Wake,
+            "sleep" => _mergedBook.Sleep,
+            "drag" => _mergedBook.Drag,
+            _ => _mergedBook.Sweet
         };
 
         if (pool.Count == 0)
-            pool = _book.Sweet.Count > 0 ? _book.Sweet : ["喵～我一直在这里陪着你呢！"];
+            pool = _mergedBook.Sweet.Count > 0 ? _mergedBook.Sweet : ["喵～我一直在这里陪着你呢！"];
 
         if (pool.Count == 1) return pool[0];
 
