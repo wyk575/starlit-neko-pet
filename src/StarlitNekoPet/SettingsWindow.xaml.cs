@@ -14,8 +14,16 @@ public partial class SettingsWindow : Window
 
     public SettingsWindow(MainWindow owner)
     {
-        InitializeComponent();
         _owner = owner;
+        _isSyncing = true;
+        try
+        {
+            InitializeComponent();
+        }
+        finally
+        {
+            _isSyncing = false;
+        }
         RefreshFromOwner();
     }
 
@@ -66,7 +74,7 @@ public partial class SettingsWindow : Window
 
     private void SoundEnabledCheck_Changed(object sender, RoutedEventArgs e)
     {
-        if (_isSyncing) return;
+        if (_isSyncing || !IsInitialized) return;
         _isSyncing = true;
         try
         {
@@ -99,7 +107,7 @@ public partial class SettingsWindow : Window
 
     private void VolumeSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
-        if (_isSyncing || VolumeValueText == null || SoundEnabledCheck == null) return;
+        if (_isSyncing || !IsInitialized || VolumeValueText == null || SoundEnabledCheck == null) return;
         _isSyncing = true;
         try
         {
@@ -120,6 +128,7 @@ public partial class SettingsWindow : Window
 
     private void CommitVolumeChange()
     {
+        if (_isSyncing || !IsInitialized) return;
         _owner.SaveSettingsNow();
         if (_owner.CurrentSettings.SoundEnabled && _owner.CurrentSettings.SoundVolume > 0.001)
         {
@@ -172,7 +181,7 @@ public partial class SettingsWindow : Window
 
     private void SizeSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
-        if (_isSyncing || SizeValueText == null) return;
+        if (_isSyncing || !IsInitialized || SizeValueText == null) return;
         _isSyncing = true;
         try
         {
@@ -188,16 +197,19 @@ public partial class SettingsWindow : Window
 
     private void SizeSlider_PreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
     {
+        if (_isSyncing || !IsInitialized) return;
         _owner.SaveSettingsNow();
     }
 
     private void SizeSlider_DragCompleted(object sender, DragCompletedEventArgs e)
     {
+        if (_isSyncing || !IsInitialized) return;
         _owner.SaveSettingsNow();
     }
 
     private void SizeSlider_PreviewKeyUp(object sender, KeyEventArgs e)
     {
+        if (_isSyncing || !IsInitialized) return;
         if (e.Key is Key.Left or Key.Right or Key.Up or Key.Down or Key.Home or Key.End or Key.PageUp or Key.PageDown)
             _owner.SaveSettingsNow();
     }
@@ -222,7 +234,7 @@ public partial class SettingsWindow : Window
 
     private void BehaviorCheck_Changed(object sender, RoutedEventArgs e)
     {
-        if (_isSyncing) return;
+        if (_isSyncing || !IsInitialized) return;
         _isSyncing = true;
         try
         {
