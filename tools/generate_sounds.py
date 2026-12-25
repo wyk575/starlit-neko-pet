@@ -166,7 +166,52 @@ def make_chimes() -> None:
     add_bell_note(l, r, 0.075, 1318.51, 0.38, 0.52, 0.2)
     write_stereo_wav(os.path.join(OUT_DIR, "chime_peek.wav"), l, r)
 
-    print("Generated 10 chime WAVs.")
+    # 11. chime_trip.wav: cute comical slip-and-boop (glide 780Hz -> 240Hz + tiny soft bounce)
+    n = int(0.55 * SAMPLE_RATE)
+    l, r = [0.0] * n, [0.0] * n
+    slip_n = int(0.24 * SAMPLE_RATE)
+    phase = 0.0
+    for i in range(slip_n):
+        t = i / slip_n
+        freq = 780.0 - (780.0 - 240.0) * (t ** 0.75)
+        phase += 2.0 * math.pi * freq / SAMPLE_RATE
+        env = math.sin(t * math.pi) ** 0.55
+        sig = math.sin(phase) * env * 0.62
+        l[i] += sig
+        r[i] += sig
+    boop_start = int(0.21 * SAMPLE_RATE)
+    boop_n = int(0.18 * SAMPLE_RATE)
+    bphase = 0.0
+    for i in range(boop_n):
+        idx = boop_start + i
+        if idx >= n:
+            break
+        t = i / boop_n
+        freq = 210.0 + 130.0 * math.sin(t * math.pi)
+        bphase += 2.0 * math.pi * freq / SAMPLE_RATE
+        env = math.exp(-t * 5.2) * (1.0 - math.exp(-t * 45.0))
+        sig = math.sin(bphase) * env * 0.58
+        l[idx] += sig
+        r[idx] += sig
+    add_bell_note(l, r, 0.32, 987.77, 0.22, 0.28, -0.18)
+    add_bell_note(l, r, 0.38, 1174.66, 0.16, 0.25, 0.18)
+    write_stereo_wav(os.path.join(OUT_DIR, "chime_trip.wav"), l, r)
+
+    # 12. chime_levelup.wav: dazzling 6-note galaxy arpeggio chord (C6 -> E6 -> G6 -> B6 -> D7 -> C7)
+    n = int(1.45 * SAMPLE_RATE)
+    l, r = [0.0] * n, [0.0] * n
+    for st, f, amp, pan in [
+        (0.00, 1046.50, 0.42, -0.48),
+        (0.07, 1318.51, 0.44, -0.28),
+        (0.14, 1567.98, 0.48, -0.08),
+        (0.21, 1975.53, 0.50, 0.12),
+        (0.28, 2349.32, 0.54, 0.32),
+        (0.36, 2093.00, 0.62, 0.00),
+    ]:
+        add_bell_note(l, r, st, f, 0.95, amp, pan)
+    write_stereo_wav(os.path.join(OUT_DIR, "chime_levelup.wav"), l, r)
+
+    print("Generated 12 chime WAVs.")
 
 
 VOICE_LINES = [
@@ -216,6 +261,34 @@ VOICE_LINES = [
     # drag (2)
     ("voice_drag_1.wav", "喵哇！突然被拎起来啦！", "+24Hz", "+6%"),
     ("voice_drag_2.wav", "呜哇！轻一点放我下来嘛，发卡要歪啦！", "+23Hz", "+4%"),
+    # trip (4)
+    ("voice_trip_1.wav", "哎呀扑通！摔了一跤……哼，猫猫才不疼呢，马上爬起来继续冲！", "+22Hz", "+2%"),
+    ("voice_trip_2.wav", "呜哇绊到小脚丫啦！拍拍灰，本猫猫绝不气馁喵！", "+21Hz", "+2%"),
+    ("voice_trip_3.wav", "唔……差点摔成猫饼！站起来再冲一次，小星星别想跑！", "+20Hz", "+0%"),
+    ("voice_trip_4.wav", "痛痛飞走啦！这点小摔跤可拦不住星夜小猎手哦！", "+21Hz", "+1%"),
+    # star launch & catch (5)
+    ("voice_starlaunch_1.wav", "哇！小星星飞出去啦，看猫猫去把它扑回来！", "+23Hz", "+4%"),
+    ("voice_starlaunch_2.wav", "冲鸭！闪闪发光的小星星，本猫猫来抓你咯！", "+22Hz", "+4%"),
+    ("voice_starcatch_1.wav", "哒哒哒！抓到小星星啦，快摸摸头夸夸本猫猫嘛～", "+21Hz", "+1%"),
+    ("voice_starcatch_2.wav", "哼哼，闪闪发光的小星星已经叼回来献给你咯！", "+20Hz", "+0%"),
+    ("voice_starcatch_3.wav", "飞扑命中！不愧是本猫猫，连流星都能稳稳接住喵！", "+21Hz", "+2%"),
+    # dance (3)
+    ("voice_dance_1.wav", "转个圈圈跳支星光舞，今天也要超级开心喵！", "+21Hz", "+1%"),
+    ("voice_dance_2.wav", "啦啦啦～看本猫猫的独家星夜圆舞曲！", "+22Hz", "+2%"),
+    ("voice_dance_3.wav", "裙摆转起来啦！有没有被可爱的猫猫迷住呀？", "+20Hz", "+0%"),
+    # pout (4)
+    ("voice_pout_1.wav", "哼！不理猫猫的话，我就要鼓起腮帮子生气咯！", "+21Hz", "+2%"),
+    ("voice_pout_2.wav", "喂、不许只顾着看屏幕不看我嘛，猫猫也是要哄的！", "+20Hz", "+1%"),
+    ("voice_pout_3.wav", "哼哼……除非再摸两下头，不然本猫猫就不原谅你！", "+19Hz", "+0%"),
+    ("voice_pout_4.wav", "才、才没有吃醋呢！只是觉得你应该多陪猫猫玩一会儿！", "+21Hz", "+1%"),
+    # break reminder (3)
+    ("voice_break_1.wav", "已经专注好久啦～快喝一口温水、活动一下脖子和肩膀吧！", "+18Hz", "-2%"),
+    ("voice_break_2.wav", "猫猫提醒时间到！起身伸个懒腰，眼睛看看远处休息一会儿喵～", "+19Hz", "-2%"),
+    ("voice_break_3.wav", "再厉害也要记得补水呀，喝完水回来猫猫给你鼓掌！", "+19Hz", "-1%"),
+    # night reminder (3)
+    ("voice_night_1.wav", "夜深啦……小星星都打哈欠了，快保存好东西去睡觉吧。", "+14Hz", "-8%"),
+    ("voice_night_2.wav", "再熬夜的话猫猫要钻进被窝拉你一起睡咯，晚安好梦喵～", "+15Hz", "-6%"),
+    ("voice_night_3.wav", "已经很晚啦，明天再继续也好呀，先把眼睛闭上休息吧。", "+14Hz", "-8%"),
 ]
 
 

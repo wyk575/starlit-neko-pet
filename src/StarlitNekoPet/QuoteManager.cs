@@ -24,6 +24,10 @@ public sealed class QuoteBook
     public List<string> StarCatch { get; set; } = [];
     public List<string> BreakReminder { get; set; } = [];
     public List<string> NightReminder { get; set; } = [];
+    public List<string> Run { get; set; } = [];
+    public List<string> Trip { get; set; } = [];
+    public List<string> Dance { get; set; } = [];
+    public List<string> Pout { get; set; } = [];
 }
 
 public sealed class QuoteManager
@@ -136,6 +140,10 @@ public sealed class QuoteManager
             StarCatch = PickOverride(usrBook?.StarCatch, defBook.StarCatch),
             BreakReminder = PickOverride(usrBook?.BreakReminder, defBook.BreakReminder),
             NightReminder = PickOverride(usrBook?.NightReminder, defBook.NightReminder),
+            Run = PickOverride(usrBook?.Run, defBook.Run),
+            Trip = PickOverride(usrBook?.Trip, defBook.Trip),
+            Dance = PickOverride(usrBook?.Dance, defBook.Dance),
+            Pout = PickOverride(usrBook?.Pout, defBook.Pout),
         };
 
         _lastDefaultWriteUtc = defWrite;
@@ -167,6 +175,10 @@ public sealed class QuoteManager
             "starCatch" => _mergedBook.StarCatch,
             "breakReminder" => _mergedBook.BreakReminder,
             "nightReminder" => _mergedBook.NightReminder,
+            "run" => _mergedBook.Run,
+            "trip" => _mergedBook.Trip,
+            "dance" => _mergedBook.Dance,
+            "pout" => _mergedBook.Pout,
             _ => _mergedBook.Sweet
         };
 

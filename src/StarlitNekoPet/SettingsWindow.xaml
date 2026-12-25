@@ -551,17 +551,6 @@
                                           Unchecked="StartupCheck_Changed" />
                             </Grid>
                             <Grid Margin="0,3.5">
-                                <TextBlock Text="跟着鼠标偷偷看你"
-                                           Foreground="#EAE5FF"
-                                           FontSize="12"
-                                           VerticalAlignment="Center" />
-                                <CheckBox x:Name="MouseLookCheck"
-                                          HorizontalAlignment="Right"
-                                          Style="{StaticResource StarlitToggleStyle}"
-                                          Checked="BehaviorCheck_Changed"
-                                          Unchecked="BehaviorCheck_Changed" />
-                            </Grid>
-                            <Grid Margin="0,3.5">
                                 <TextBlock Text="自动吸附屏幕边缘探头"
                                            Foreground="#EAE5FF"
                                            FontSize="12"

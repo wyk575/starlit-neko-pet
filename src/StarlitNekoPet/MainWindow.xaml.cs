@@ -24,7 +24,11 @@ public enum PetState
     Eat,
     Stretch,
     Curious,
-    Wave
+    Wave,
+    Run,
+    Trip,
+    Dance,
+    Pout
 }
 
 public enum DockEdge
@@ -47,7 +51,6 @@ public sealed class PetSettings
     public bool AutoWalk { get; set; } = true;
     public bool EdgePeekEnabled { get; set; } = true;
     public DockEdge DockEdge { get; set; } = DockEdge.None;
-    public bool MouseLookEnabled { get; set; } = true;
     public bool HourlyChimeEnabled { get; set; } = true;
     public bool BreakReminderEnabled { get; set; } = true;
     public int BreakReminderMinutes { get; set; } = 45;
@@ -110,10 +113,12 @@ public partial class MainWindow : Window
     private double _starAngle;
     private double _starElapsed;
     private double _starGroundY;
-
-    // Subtle mouse-follow gaze
-    private double _mouseLookAngle;
-    private double _mousePeekExtra;
+    private bool _starTripPlanned;
+    private bool _starTrippedAlready;
+    private double _starTripRemainSec;
+    private double _starTripSlideVx;
+    private double _runDustAccum;
+    private int _runPosePhase;
 
     // Hourly chime & break/night care reminder
     private readonly DispatcherTimer _careTimer;
@@ -181,7 +186,6 @@ public partial class MainWindow : Window
     private double _currentFacingScale = 1.0;
     private double? _walkTargetX;
     private double _walkStepAccum;
-    private bool _walkPoseAlt;
 
     // Headpat combo & non-repeating action rotation
     private int _comboCount;
@@ -324,6 +328,10 @@ public partial class MainWindow : Window
         TryLoadSprite(PetState.Stretch, Path.Combine(assetsDir, "stretch.png"));
         TryLoadSprite(PetState.Curious, Path.Combine(assetsDir, "curious.png"));
         TryLoadSprite(PetState.Wave, Path.Combine(assetsDir, "wave.png"));
+        TryLoadSprite(PetState.Run, Path.Combine(assetsDir, "run.png"));
+        TryLoadSprite(PetState.Trip, Path.Combine(assetsDir, "trip.png"));
+        TryLoadSprite(PetState.Dance, Path.Combine(assetsDir, "dance.png"));
+        TryLoadSprite(PetState.Pout, Path.Combine(assetsDir, "pout.png"));
         _idleBlinkSprite = LoadBitmap(Path.Combine(assetsDir, "idle_blink.png"));
         _edgePeekSprite = LoadBitmap(Path.Combine(assetsDir, "peek.png"));
     }
@@ -673,9 +681,9 @@ public partial class MainWindow : Window
             return;
         }
 
-        // Choose non-repeating lively action among 5 fun poses (NEVER Sleep!)
+        // Choose non-repeating lively action among 7 fun poses (NEVER Sleep!)
         int action;
-        do { action = _rng.Next(5); } while (action == _lastClickAction);
+        do { action = _rng.Next(7); } while (action == _lastClickAction);
         _lastClickAction = action;
 
         switch (action)
@@ -704,11 +712,23 @@ public partial class MainWindow : Window
                 SpawnBurstParticles(7);
                 ShowBubble(_sound.PlayInteraction("pet", "wave") ?? _quotes.Pick("wave"), 4.2);
                 break;
-            default: // Curious tilt
+            case 4: // Curious tilt
                 SetState(PetState.Curious);
                 TriggerSquash(0.12);
                 SpawnBurstParticles(6);
                 ShowBubble(_sound.PlayInteraction("peek", "curious") ?? _quotes.Pick("curious"), 4.2);
+                break;
+            case 5: // Joyful twirling dance
+                SetState(PetState.Dance);
+                TriggerSpin();
+                SpawnBurstParticles(12);
+                ShowBubble(_sound.PlayInteraction("wink", "dance") ?? _quotes.Pick("dance"), 4.5);
+                break;
+            default: // Cute tsundere pout
+                SetState(PetState.Pout);
+                TriggerSquash(0.14);
+                SpawnBurstParticles(6);
+                ShowBubble(_sound.PlayInteraction("shy", "pout") ?? _quotes.Pick("pout"), 4.5);
                 break;
         }
 
@@ -822,9 +842,10 @@ public partial class MainWindow : Window
         var after = GetAffectionStatus();
         if (after.Level > oldLevel)
         {
+            SetState(PetState.Dance);
             TriggerSpin();
             SpawnBurstParticles(18);
-            _sound.PlayChimeOnly("combo");
+            _sound.PlayChimeOnly("levelup");
             ShowBubble($"✦ 羁绊升级！现在是 Lv.{after.Level}「{after.Title}」啦，猫猫越来越黏你了喵～", 5.6);
         }
     }
@@ -833,6 +854,10 @@ public partial class MainWindow : Window
     {
         if (!_starActive) return;
         _starActive = false;
+        _starTripPlanned = false;
+        _starTrippedAlready = false;
+        _starTripRemainSec = 0;
+        _starTripSlideVx = 0;
         _starToyWindow?.Hide();
     }
 
@@ -875,14 +900,20 @@ public partial class MainWindow : Window
         _starElapsed = 0;
         _starGroundY = work.Bottom - 56;
         _starActive = true;
+        _starTrippedAlready = false;
+        _starTripRemainSec = 0;
+        _starTripSlideVx = 0;
+        _starTripPlanned = _rng.NextDouble() < 0.18; // 18% cute low-probability stumble!
+        _runDustAccum = 0;
+        _runPosePhase = 0;
 
         _starToyWindow.UpdateTransform(_starX, _starY, _starAngle, 1.0);
         if (!_starToyWindow.IsVisible) _starToyWindow.Show();
 
         _facingDir = dir > 0 ? -1.0 : 1.0;
-        SetState(PetState.Wave);
-        _sound.PlayChimeOnly("peek");
-        ShowBubble("哇！小星星飞出去啦，看猫猫去把它扑回来✨", 2.4);
+        SetState(PetState.Run);
+        string? launchCap = _sound.PlayInteraction("peek", "starlaunch");
+        ShowBubble(launchCap ?? "哇！小星星飞出去啦，看猫猫去把它扑回来✨", 2.8);
     }
 
     private void PutToSleep()
@@ -947,6 +978,26 @@ public partial class MainWindow : Window
                 TriggerJump(1, 210);
                 SpawnBurstParticles(6);
                 ShowBubble(_sound.PlayInteraction("pet", "wave") ?? _quotes.Pick("wave"), 4.0);
+                break;
+            case PetState.Run:
+                TriggerJump(1, 225);
+                SpawnRunDust(dir: 1.0);
+                ShowBubble(_sound.PlayInteraction("peek", "starlaunch") ?? _quotes.Pick("run"), 3.6);
+                break;
+            case PetState.Trip:
+                TriggerSquash(0.18);
+                SpawnTripStars();
+                ShowBubble(_sound.PlayInteraction("trip", "trip") ?? _quotes.Pick("trip"), 4.6);
+                break;
+            case PetState.Dance:
+                TriggerSpin();
+                SpawnBurstParticles(12);
+                ShowBubble(_sound.PlayInteraction("wink", "dance") ?? _quotes.Pick("dance"), 4.4);
+                break;
+            case PetState.Pout:
+                TriggerSquash(0.14);
+                SpawnBurstParticles(6);
+                ShowBubble(_sound.PlayInteraction("shy", "pout") ?? _quotes.Pick("pout"), 4.4);
                 break;
         }
 
@@ -1055,6 +1106,76 @@ public partial class MainWindow : Window
         });
     }
 
+    private void SpawnTripStars()
+    {
+        Color[] colors =
+        [
+            Color.FromRgb(255, 226, 110),
+            Color.FromRgb(255, 160, 210),
+            Color.FromRgb(185, 150, 255)
+        ];
+        double cx = Width / 2.0;
+        double topY = Height - SpriteHost.Height * 0.86;
+        for (int i = 0; i < 5; i++)
+        {
+            double angle = -Math.PI + (i + 0.5) * (Math.PI / 5.0);
+            var tb = new TextBlock
+            {
+                Text = i % 2 == 0 ? "★" : "✦",
+                Foreground = new SolidColorBrush(colors[i % colors.Length]),
+                FontSize = 14 + _rng.Next(4),
+                FontWeight = FontWeights.Bold
+            };
+            double x = cx + Math.Cos(angle) * 28;
+            double y = topY + Math.Sin(angle) * 14;
+            Canvas.SetLeft(tb, x);
+            Canvas.SetTop(tb, y);
+            ParticleCanvas.Children.Add(tb);
+
+            _particles.Add(new FloatingParticle
+            {
+                Visual = tb,
+                X = x,
+                Y = y,
+                Vx = Math.Cos(angle) * 32,
+                Vy = Math.Sin(angle) * 22 - 18,
+                Age = 0,
+                MaxAge = 1.25,
+                BaseScale = 0.95
+            });
+        }
+    }
+
+    private void SpawnRunDust(double dir)
+    {
+        var tb = new TextBlock
+        {
+            Text = _rng.NextDouble() < 0.5 ? "✧" : "⋆",
+            Foreground = new SolidColorBrush(_rng.NextDouble() < 0.5
+                ? Color.FromRgb(180, 225, 255)
+                : Color.FromRgb(255, 210, 240)),
+            FontSize = 11 + _rng.Next(4),
+            FontWeight = FontWeights.Bold
+        };
+        double x = Width / 2.0 - dir * (SpriteHost.Width * 0.16);
+        double y = Height - 18 - _rng.Next(10);
+        Canvas.SetLeft(tb, x);
+        Canvas.SetTop(tb, y);
+        ParticleCanvas.Children.Add(tb);
+
+        _particles.Add(new FloatingParticle
+        {
+            Visual = tb,
+            X = x,
+            Y = y,
+            Vx = -dir * (28 + _rng.NextDouble() * 24),
+            Vy = -14 - _rng.NextDouble() * 14,
+            Age = 0,
+            MaxAge = 0.55,
+            BaseScale = 0.85
+        });
+    }
+
     private void IdleAmbientTimer_Tick(object? sender, EventArgs e)
     {
         _idleAmbientTimer.Interval = TimeSpan.FromSeconds(NextAmbientIntervalSec());
@@ -1115,8 +1236,8 @@ public partial class MainWindow : Window
                 _stateRevertTimer.Interval = TimeSpan.FromSeconds(4.2);
                 _stateRevertTimer.Start();
             }
-            _sound.PlayChimeOnly(isLateNight ? "sleep" : "pet");
-            ShowBubble(_quotes.Pick(isLateNight ? "nightReminder" : "breakReminder"), 6.5);
+            string? cap = _sound.PlayInteraction(isLateNight ? "sleep" : "pet", isLateNight ? "night" : "break");
+            ShowBubble(cap ?? _quotes.Pick(isLateNight ? "nightReminder" : "breakReminder"), 6.5);
         }
     }
 
@@ -1179,43 +1300,6 @@ public partial class MainWindow : Window
         const double dt = 0.016;
         _elapsedSec += dt;
 
-        // 0. Subtle mouse-follow gaze calculation
-        double targetLookAngle = 0;
-        double targetPeekExtra = 0;
-        if (_settings.MouseLookEnabled && IsVisible && !_isDragging && !_walkTargetX.HasValue && !_starActive && _state != PetState.Sleep && _spinRemainSec <= 0)
-        {
-            var mouse = GetScreenMousePos();
-            double cx = Left + Width / 2.0;
-            double cy = Top + Height - SpriteHost.Height * 0.55;
-            double dx = mouse.X - cx;
-            double dy = mouse.Y - cy;
-            double dist = Math.Sqrt(dx * dx + dy * dy);
-            if (dist < 420)
-            {
-                double nx = Math.Clamp(dx / 260.0, -1.0, 1.0);
-                if (IsPeekingCollapsed())
-                {
-                    targetLookAngle = nx * 3.5;
-                    targetPeekExtra = (1.0 - dist / 420.0) * 10.0 * (_dockEdge == DockEdge.Left ? 1 : -1);
-                }
-                else
-                {
-                    targetLookAngle = nx * 6.5;
-                    if (_state == PetState.Idle && dist < 320)
-                    {
-                        if (dx > 52) _facingDir = -1.0;
-                        else if (dx < -52) _facingDir = 1.0;
-                    }
-                }
-            }
-            else if (dist > 480 && _state == PetState.Idle && _dockEdge == DockEdge.None)
-            {
-                _facingDir = 1.0;
-            }
-        }
-        _mouseLookAngle += (targetLookAngle - _mouseLookAngle) * 0.12;
-        _mousePeekExtra += (targetPeekExtra - _mousePeekExtra) * 0.12;
-
         // 1. Edge peek smooth slide-in / slide-out animation
         if (_dockEdge != DockEdge.None && !_isDragging)
         {
@@ -1227,7 +1311,7 @@ public partial class MainWindow : Window
             else
             {
                 double hoverNudge = PetImage.IsMouseOver ? (_dockEdge == DockEdge.Left ? 6 : -6) : 0;
-                targetX = GetEdgePeekX(_dockEdge) + hoverNudge + _mousePeekExtra;
+                targetX = GetEdgePeekX(_dockEdge) + hoverNudge;
             }
             double diff = targetX - Left;
             if (Math.Abs(diff) > 0.4)
@@ -1237,12 +1321,13 @@ public partial class MainWindow : Window
             Top = _dockTopY;
         }
 
-        // 2. Star toy chase OR autonomous taskbar stroll movement
+        // 2. Star toy chase (multi-pose sprint + 18% stumble easter egg!) OR autonomous taskbar stroll
         double walkBobY = 0;
         double walkSwayDeg = 0;
         if (_starActive && !_isDragging)
         {
             var work = SystemParameters.WorkArea;
+            double padX = (Width - SpriteHost.Width) / 2.0;
             _starElapsed += dt;
             _starVy += 980.0 * dt;
             _starX += _starVx * dt;
@@ -1275,49 +1360,94 @@ public partial class MainWindow : Window
             double starCenterX = _starX + 34.0;
             double catCenterX = Left + Width / 2.0;
             double diff = starCenterX - catCenterX;
-            const double runSpeed = 168.0;
-            if (Math.Abs(diff) > 10)
+
+            if (_starTripRemainSec > 0)
             {
-                _facingDir = diff >= 0 ? -1.0 : 1.0;
-                double step = Math.Sign(diff) * Math.Min(Math.Abs(diff), runSpeed * dt);
-                Left += step;
-                _walkStepAccum += dt * 1.8;
-                walkBobY = -Math.Abs(Math.Sin(_walkStepAccum * 9.5)) * 10.5;
-                walkSwayDeg = Math.Sin(_walkStepAccum * 9.5) * 5.2;
-                if ((int)(_walkStepAccum * 2.5) % 2 == 0)
+                // Cute comical stumble & determined recovery!
+                _starTripRemainSec -= dt;
+                Left = Math.Clamp(Left + _starTripSlideVx * dt, work.Left - padX, work.Right - padX - SpriteHost.Width);
+                _starTripSlideVx *= 0.88;
+                walkSwayDeg = Math.Sin(_elapsedSec * 9.0) * 2.5;
+                if (_starTripRemainSec <= 0)
                 {
-                    if (!_walkPoseAlt) { _walkPoseAlt = true; SetState(PetState.Wave); }
+                    TriggerJump(1, 200);
+                    TriggerSquash(0.14);
+                    SetState(PetState.Run);
+                    SpawnBurstParticles(6);
+                }
+            }
+            else
+            {
+                if (_starTripPlanned && !_starTrippedAlready && _starElapsed > 0.55 && Math.Abs(diff) > 95 && Math.Abs(diff) < 290)
+                {
+                    _starTrippedAlready = true;
+                    _starTripRemainSec = 1.45;
+                    _starTripSlideVx = Math.Sign(diff) * 115.0;
+                    SetState(PetState.Trip);
+                    TriggerSquash(0.18);
+                    SpawnTripStars();
+                    string? tripCap = _sound.PlayInteraction("trip", "trip");
+                    ShowBubble(tripCap ?? _quotes.Pick("trip"), 4.6);
                 }
                 else
                 {
-                    if (_walkPoseAlt) { _walkPoseAlt = false; SetState(PetState.Happy); }
-                }
-            }
+                    double runSpeed = _starTrippedAlready ? 205.0 : 172.0;
+                    double runDir = diff >= 0 ? 1.0 : -1.0;
+                    if (Math.Abs(diff) > 10)
+                    {
+                        _facingDir = runDir > 0 ? -1.0 : 1.0;
+                        double step = runDir * Math.Min(Math.Abs(diff), runSpeed * dt);
+                        Left += step;
+                        _walkStepAccum += dt * 1.9;
+                        walkBobY = -Math.Abs(Math.Sin(_walkStepAccum * 9.5)) * 10.5;
+                        walkSwayDeg = runDir * 7.0 + Math.Sin(_walkStepAccum * 9.5) * 4.5;
 
-            double catchDist = Math.Max(48, SpriteHost.Width * 0.28);
-            bool caught = (_starElapsed > 0.35 && Math.Abs(diff) < catchDist && Math.Abs(_starY - _starGroundY) < 105)
-                          || _starElapsed > 7.5;
-            if (caught)
-            {
-                _starActive = false;
-                _starToyWindow?.Hide();
-                _facingDir = 1.0;
-                SetState(PetState.Happy);
-                TriggerJump(1, 240);
-                TriggerSquash(0.16);
-                SpawnBurstParticles(14);
-                _sound.PlayChimeOnly("pet");
-                ShowBubble(_quotes.Pick("starCatch"), 4.6);
-                AddAffection(5, isStarCatch: true);
-                _stateRevertTimer.Stop();
-                _stateRevertTimer.Interval = TimeSpan.FromSeconds(3.6);
-                _stateRevertTimer.Start();
+                        int phase = (int)(_walkStepAccum * 2.8) % 4;
+                        if (phase != _runPosePhase)
+                        {
+                            _runPosePhase = phase;
+                            SetState(phase switch
+                            {
+                                1 => PetState.Wave,
+                                3 => PetState.Happy,
+                                _ => PetState.Run
+                            });
+                        }
+
+                        _runDustAccum += dt;
+                        if (_runDustAccum >= 0.18)
+                        {
+                            _runDustAccum = 0;
+                            SpawnRunDust(runDir);
+                        }
+                    }
+
+                    double catchDist = Math.Max(48, SpriteHost.Width * 0.28);
+                    bool caught = (_starElapsed > 0.35 && Math.Abs(diff) < catchDist && Math.Abs(_starY - _starGroundY) < 105)
+                                  || _starElapsed > 8.5;
+                    if (caught)
+                    {
+                        _starActive = false;
+                        _starToyWindow?.Hide();
+                        _facingDir = 1.0;
+                        SetState(_rng.NextDouble() < 0.5 ? PetState.Dance : PetState.Happy);
+                        TriggerJump(1, 240);
+                        TriggerSquash(0.16);
+                        SpawnBurstParticles(14);
+                        string? catchCap = _sound.PlayInteraction("pet", "starcatch");
+                        ShowBubble(catchCap ?? _quotes.Pick("starCatch"), 4.6);
+                        AddAffection(5, isStarCatch: true);
+                        _stateRevertTimer.Stop();
+                        _stateRevertTimer.Interval = TimeSpan.FromSeconds(3.8);
+                        _stateRevertTimer.Start();
+                    }
+                }
             }
         }
         else if (_walkTargetX.HasValue && !_isDragging && _dockEdge == DockEdge.None)
         {
             double diff = _walkTargetX.Value - Left;
-            const double walkSpeed = 78.0;
+            const double walkSpeed = 82.0;
             if (Math.Abs(diff) <= walkSpeed * dt + 1.0)
             {
                 Left = _walkTargetX.Value;
@@ -1330,15 +1460,18 @@ public partial class MainWindow : Window
             {
                 Left += Math.Sign(diff) * walkSpeed * dt;
                 _walkStepAccum += dt;
-                walkBobY = -Math.Abs(Math.Sin(_walkStepAccum * 9.5)) * 7.5;
+                walkBobY = -Math.Abs(Math.Sin(_walkStepAccum * 9.5)) * 7.8;
                 walkSwayDeg = Math.Sin(_walkStepAccum * 9.5) * 3.8;
-                if ((int)(_walkStepAccum * 2.2) % 2 == 0)
+                int strollPhase = (int)(_walkStepAccum * 2.1) % 3;
+                if (strollPhase != _runPosePhase)
                 {
-                    if (!_walkPoseAlt) { _walkPoseAlt = true; SetState(PetState.Wave); }
-                }
-                else
-                {
-                    if (_walkPoseAlt) { _walkPoseAlt = false; SetState(PetState.Idle); }
+                    _runPosePhase = strollPhase;
+                    SetState(strollPhase switch
+                    {
+                        0 => PetState.Wave,
+                        1 => PetState.Idle,
+                        _ => PetState.Run
+                    });
                 }
             }
         }
@@ -1476,14 +1609,25 @@ public partial class MainWindow : Window
                 case PetState.Wave:
                     targetAngle = Math.Sin(_elapsedSec * 5.8) * 2.6;
                     break;
+                case PetState.Run:
+                    targetAngle = 5.5 + Math.Sin(_elapsedSec * 8.5) * 2.8;
+                    stateBobY = -Math.Abs(Math.Sin(_elapsedSec * 8.5)) * 5.0;
+                    break;
+                case PetState.Trip:
+                    targetAngle = Math.Sin(_elapsedSec * 9.0) * 2.6;
+                    break;
+                case PetState.Dance:
+                    targetAngle = Math.Sin(_elapsedSec * 6.8) * 5.2;
+                    stateBobY = -Math.Abs(Math.Sin(_elapsedSec * 6.8)) * 7.5;
+                    break;
+                case PetState.Pout:
+                    targetAngle = Math.Sin(_elapsedSec * 7.5) * 1.6;
+                    break;
                 default:
                     targetAngle = Math.Sin(_elapsedSec * 1.15) * 1.3;
                     break;
             }
         }
-
-        if (_state != PetState.Drag && _state != PetState.Sleep && !_starActive && !_walkTargetX.HasValue)
-            targetAngle += _mouseLookAngle;
 
         double baseScaleX = 1.0 + _squashOffset - breath * 0.45 - stateStretchY * 0.35;
         PetScale.ScaleX = baseScaleX * _currentFacingScale * spinScaleX;
@@ -1743,7 +1887,6 @@ public partial class MainWindow : Window
         bool edgePeek,
         bool autoWalk,
         bool autoChatter,
-        bool mouseLook,
         bool hourlyChime,
         bool breakReminder,
         int breakMinutes)
@@ -1769,7 +1912,6 @@ public partial class MainWindow : Window
         }
 
         _settings.AutoChatter = autoChatter;
-        _settings.MouseLookEnabled = mouseLook;
         _settings.HourlyChimeEnabled = hourlyChime;
 
         int clampedMins = Math.Clamp(breakMinutes, 15, 180);
@@ -1920,6 +2062,10 @@ public partial class MainWindow : Window
         actionMenu.Items.Add(MakeWpfItem("伸懒腰", (_, _) => DemoAction(PetState.Stretch)));
         actionMenu.Items.Add(MakeWpfItem("歪头好奇", (_, _) => DemoAction(PetState.Curious)));
         actionMenu.Items.Add(MakeWpfItem("挥手打招呼", (_, _) => DemoAction(PetState.Wave)));
+        actionMenu.Items.Add(MakeWpfItem("元气冲刺跑", (_, _) => DemoAction(PetState.Run)));
+        actionMenu.Items.Add(MakeWpfItem("摔倒揉脑袋", (_, _) => DemoAction(PetState.Trip)));
+        actionMenu.Items.Add(MakeWpfItem("开心转圈舞", (_, _) => DemoAction(PetState.Dance)));
+        actionMenu.Items.Add(MakeWpfItem("叉腰鼓嘴傲娇", (_, _) => DemoAction(PetState.Pout)));
         actionMenu.Items.Add(MakeWpfItem("哄猫猫睡觉 🌙", (_, _) => PutToSleep()));
         menu.Items.Add(actionMenu);
 
@@ -2034,6 +2180,10 @@ public partial class MainWindow : Window
         actionItem.DropDownItems.Add("伸懒腰", null, (_, _) => Dispatcher.Invoke(() => DemoAction(PetState.Stretch)));
         actionItem.DropDownItems.Add("歪头好奇", null, (_, _) => Dispatcher.Invoke(() => DemoAction(PetState.Curious)));
         actionItem.DropDownItems.Add("挥手打招呼", null, (_, _) => Dispatcher.Invoke(() => DemoAction(PetState.Wave)));
+        actionItem.DropDownItems.Add("元气冲刺跑", null, (_, _) => Dispatcher.Invoke(() => DemoAction(PetState.Run)));
+        actionItem.DropDownItems.Add("摔倒揉脑袋", null, (_, _) => Dispatcher.Invoke(() => DemoAction(PetState.Trip)));
+        actionItem.DropDownItems.Add("开心转圈舞", null, (_, _) => Dispatcher.Invoke(() => DemoAction(PetState.Dance)));
+        actionItem.DropDownItems.Add("叉腰鼓嘴傲娇", null, (_, _) => Dispatcher.Invoke(() => DemoAction(PetState.Pout)));
         actionItem.DropDownItems.Add("哄猫猫睡觉 🌙", null, (_, _) => Dispatcher.Invoke(PutToSleep));
         trayMenu.Items.Add(actionItem);
 

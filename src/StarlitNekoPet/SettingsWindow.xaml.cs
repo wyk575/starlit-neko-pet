@@ -78,7 +78,6 @@ public partial class SettingsWindow : Window
             // Companion & reminder settings
             TopmostCheck.IsChecked = s.Topmost;
             StartupCheck.IsChecked = StartupHelper.IsEnabled();
-            MouseLookCheck.IsChecked = s.MouseLookEnabled;
             EdgePeekCheck.IsChecked = s.EdgePeekEnabled;
             AutoWalkCheck.IsChecked = s.AutoWalk;
             AutoChatterCheck.IsChecked = s.AutoChatter;
@@ -141,7 +140,6 @@ public partial class SettingsWindow : Window
             edgePeek: EdgePeekCheck.IsChecked == true,
             autoWalk: AutoWalkCheck.IsChecked == true,
             autoChatter: AutoChatterCheck.IsChecked == true,
-            mouseLook: MouseLookCheck.IsChecked == true,
             hourlyChime: HourlyChimeCheck.IsChecked == true,
             breakReminder: BreakReminderCheck.IsChecked == true,
             breakMinutes: _selectedBreakMinutes);
