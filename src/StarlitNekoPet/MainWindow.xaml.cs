@@ -102,6 +102,7 @@ public partial class MainWindow : Window
     private int _currentSizePercent = 100;
     private SettingsWindow? _settingsWindow;
     private DateTime _lastPatAffectionUtc = DateTime.MinValue;
+    private bool _isCheckingUpdate;
 
     // Star chase toy physics
     private StarToyWindow? _starToyWindow;
@@ -1928,6 +1929,84 @@ public partial class MainWindow : Window
 
     public void OpenUserQuotesFromSettings() => OpenQuotesFile();
 
+    public async Task<UpdateCheckResult> CheckForUpdatesAsync(bool showDialogWhenLatest = true)
+    {
+        if (_isCheckingUpdate)
+        {
+            return new UpdateCheckResult(
+                Success: false,
+                HasUpdate: false,
+                CurrentVersion: UpdateChecker.CurrentVersionText,
+                LatestVersion: UpdateChecker.CurrentVersionText,
+                ReleaseUrl: UpdateChecker.ReleasesPageUrl,
+                DownloadUrl: null,
+                Summary: null,
+                ErrorMessage: "正在检查更新中，请稍候…");
+        }
+
+        _isCheckingUpdate = true;
+        try
+        {
+            var result = await UpdateChecker.CheckAsync();
+            if (!result.Success)
+            {
+                var openWeb = MessageBox.Show(
+                    $"暂未连上 GitHub：{result.ErrorMessage}\n\n是否直接打开 Releases 发布页面手动查看？",
+                    "星夜猫猫 - 检查更新",
+                    MessageBoxButton.YesNo,
+                    MessageBoxImage.Information);
+                if (openWeb == MessageBoxResult.Yes)
+                    OpenExternalUrl(UpdateChecker.ReleasesPageUrl);
+                return result;
+            }
+
+            if (result.HasUpdate)
+            {
+                _sound.PlayChimeOnly("wake");
+                ShowBubble($"发现星夜猫猫新版本 {result.LatestVersion} 啦，快来看看有什么新惊喜吧✨", 5.2);
+                string summaryBlock = string.IsNullOrWhiteSpace(result.Summary)
+                    ? string.Empty
+                    : $"\n\n更新内容：\n{result.Summary}";
+                var ans = MessageBox.Show(
+                    $"发现新版本啦！\n当前版本：{result.CurrentVersion}\n最新版本：{result.LatestVersion}{summaryBlock}\n\n是否立即在浏览器打开新版发布页面下载？",
+                    "星夜猫猫 - 发现新版本",
+                    MessageBoxButton.YesNo,
+                    MessageBoxImage.Information);
+                if (ans == MessageBoxResult.Yes)
+                    OpenExternalUrl(result.ReleaseUrl);
+                return result;
+            }
+
+            _sound.PlayChimeOnly("pet");
+            ShowBubble($"已经是最新版本 {result.CurrentVersion} 啦，猫猫一直保持最新状态喵～✨", 4.5);
+            if (showDialogWhenLatest)
+            {
+                MessageBox.Show(
+                    $"当前已经是最新版本（{result.CurrentVersion}）啦！",
+                    "星夜猫猫 - 检查更新",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Information);
+            }
+            return result;
+        }
+        finally
+        {
+            _isCheckingUpdate = false;
+        }
+    }
+
+    private static void OpenExternalUrl(string url)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"无法打开浏览器：{ex.Message}", "星夜猫耳桌宠");
+        }
+    }
+
     private void OpenSettingsWindow()
     {
         _peekRetractTimer.Stop();
@@ -2117,6 +2196,7 @@ public partial class MainWindow : Window
 
         menu.Items.Add(new Separator());
         menu.Items.Add(MakeWpfItem("编辑私人台词 (quotes.local.json)", (_, _) => OpenQuotesFile()));
+        menu.Items.Add(MakeWpfItem($"检查更新 ({UpdateChecker.CurrentVersionText})", (_, _) => _ = CheckForUpdatesAsync(showDialogWhenLatest: true)));
         menu.Items.Add(MakeWpfItem("退出桌宠", (_, _) => ExitApp()));
 
         _wpfMenu = menu;
@@ -2236,6 +2316,7 @@ public partial class MainWindow : Window
 
         trayMenu.Items.Add(new Forms.ToolStripSeparator());
         trayMenu.Items.Add("编辑私人台词 (quotes.local.json)", null, (_, _) => Dispatcher.Invoke(OpenQuotesFile));
+        trayMenu.Items.Add($"检查更新 ({UpdateChecker.CurrentVersionText})", null, (_, _) => Dispatcher.Invoke(() => _ = CheckForUpdatesAsync(showDialogWhenLatest: true)));
         trayMenu.Items.Add("退出桌宠", null, (_, _) => Dispatcher.Invoke(ExitApp));
 
         _notifyIcon = new Forms.NotifyIcon

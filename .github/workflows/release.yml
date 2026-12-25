@@ -25,6 +25,12 @@ jobs:
       - name: Publish self-contained single-file desktop pet
         shell: pwsh
         run: |
+          $verProps = @()
+          if ("${{ github.ref_name }}" -match '^v(\d+\.\d+\.\d+)$') {
+            $ver = $Matches[1]
+            Write-Host "Embedding release version: $ver"
+            $verProps = @("-p:Version=$ver", "-p:AssemblyVersion=$ver.0", "-p:FileVersion=$ver.0", "-p:InformationalVersion=$ver")
+          }
           dotnet publish src/StarlitNekoPet/StarlitNekoPet.csproj `
             -c Release -r win-x64 --self-contained true `
             -p:PublishSingleFile=true `
@@ -32,6 +38,7 @@ jobs:
             -p:EnableCompressionInSingleFile=true `
             -p:DebugType=none `
             -p:DebugSymbols=false `
+            @verProps `
             -o dist/bundle/星夜猫耳桌宠
 
       - name: Bundle Antigravity theme plugin and docs

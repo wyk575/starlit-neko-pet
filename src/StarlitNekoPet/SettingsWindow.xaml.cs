@@ -37,6 +37,7 @@ public partial class SettingsWindow : Window
         try
         {
             var s = _owner.CurrentSettings;
+            VersionBadgeText.Text = UpdateChecker.CurrentVersionText;
 
             // Affection bond card
             var aff = _owner.GetAffectionStatus();
@@ -364,6 +365,39 @@ public partial class SettingsWindow : Window
     private void EditQuotesButton_Click(object sender, RoutedEventArgs e)
     {
         _owner.OpenUserQuotesFromSettings();
+    }
+
+    private async void CheckUpdateButton_Click(object sender, RoutedEventArgs e)
+    {
+        CheckUpdateButton.IsEnabled = false;
+        CheckUpdateButton.Content = "检查中…";
+        UpdateStatusText.Visibility = Visibility.Visible;
+        UpdateStatusText.Foreground = new SolidColorBrush(Color.FromRgb(191, 185, 230));
+        UpdateStatusText.Text = "正在查询 GitHub 最新版本…";
+        try
+        {
+            var res = await _owner.CheckForUpdatesAsync(showDialogWhenLatest: false);
+            if (res.HasUpdate)
+            {
+                UpdateStatusText.Foreground = new SolidColorBrush(Color.FromRgb(255, 230, 128));
+                UpdateStatusText.Text = $"✦ 发现新版本 {res.LatestVersion}（当前 {res.CurrentVersion}）";
+            }
+            else if (res.Success)
+            {
+                UpdateStatusText.Foreground = new SolidColorBrush(Color.FromRgb(124, 232, 200));
+                UpdateStatusText.Text = $"✦ 已是最新版 {res.CurrentVersion}";
+            }
+            else
+            {
+                UpdateStatusText.Foreground = new SolidColorBrush(Color.FromRgb(255, 158, 181));
+                UpdateStatusText.Text = $"暂未连上 GitHub：{res.ErrorMessage}";
+            }
+        }
+        finally
+        {
+            CheckUpdateButton.IsEnabled = true;
+            CheckUpdateButton.Content = "检查更新";
+        }
     }
 
     private void TitleBar_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)

@@ -301,6 +301,12 @@
                                FontSize="15"
                                FontWeight="SemiBold"
                                VerticalAlignment="Center" />
+                    <TextBlock x:Name="VersionBadgeText"
+                               Text="v1.0.3"
+                               Foreground="#9E97C9"
+                               FontSize="11"
+                               Margin="8,2,0,0"
+                               VerticalAlignment="Center" />
                 </StackPanel>
                 <Button Grid.Column="1"
                         Content="✕"
@@ -627,14 +633,34 @@
             </ScrollViewer>
 
             <!-- Footer Actions -->
+            <TextBlock x:Name="UpdateStatusText"
+                       Text=""
+                       Foreground="#BFB9E6"
+                       FontSize="11.5"
+                       Margin="2,0,2,8"
+                       TextWrapping="Wrap"
+                       Visibility="Collapsed" />
             <Grid>
-                <Button Content="编辑私人台词"
-                        HorizontalAlignment="Left"
-                        Padding="14,7"
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="8" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <Button Grid.Column="0"
+                        Content="编辑私人台词"
+                        Padding="13,7"
                         Style="{StaticResource StarlitChipButtonStyle}"
                         Click="EditQuotesButton_Click" />
-                <Button Content="完成"
-                        HorizontalAlignment="Right"
+                <Button x:Name="CheckUpdateButton"
+                        Grid.Column="2"
+                        Content="检查更新"
+                        Padding="13,7"
+                        Style="{StaticResource StarlitChipButtonStyle}"
+                        Click="CheckUpdateButton_Click" />
+                <Button Grid.Column="4"
+                        Content="完成"
                         Style="{StaticResource StarlitPrimaryButtonStyle}"
                         Click="CloseButton_Click" />
             </Grid>
