@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using System.Windows.Media;
 
 namespace StarlitNekoPet;
 
@@ -11,6 +12,8 @@ public partial class SettingsWindow : Window
     private bool _isSyncing;
     private double _lastNonZeroVolumePercent = 75;
     private long _lastPreviewChimeMs;
+    private int _selectedBreakMinutes = 45;
+    private double _lastAffectionProgress;
 
     public SettingsWindow(MainWindow owner)
     {
@@ -34,6 +37,31 @@ public partial class SettingsWindow : Window
         try
         {
             var s = _owner.CurrentSettings;
+
+            // Affection bond card
+            var aff = _owner.GetAffectionStatus();
+            AffectionTitleText.Text = $"Lv.{aff.Level} · {aff.Title}";
+            AffectionProgressText.Text = aff.NextTierMin.HasValue
+                ? $"{aff.Points} / {aff.NextTierMin.Value}"
+                : $"{aff.Points} (MAX)";
+            AffectionStatsText.Text = $"🐟 投喂 {aff.SnacksFed} 次 · ✨ 抓星星 {aff.StarsCaught} 次";
+            _lastAffectionProgress = aff.Progress;
+            UpdateAffectionBarWidth();
+
+            if (aff.Multiplier > 1.01)
+            {
+                MultiplierBadge.Visibility = Visibility.Visible;
+                string multText = Math.Abs(aff.Multiplier - Math.Round(aff.Multiplier)) < 0.01
+                    ? $"{Math.Round(aff.Multiplier):0}x"
+                    : $"{aff.Multiplier:0.#}x";
+                MultiplierBadgeText.Text = $"✦ 专属 {multText} 心动";
+            }
+            else
+            {
+                MultiplierBadge.Visibility = Visibility.Collapsed;
+            }
+
+            // Sound settings
             int volPercent = (int)Math.Round(Math.Clamp(s.SoundVolume, 0.0, 1.0) * 100.0);
             if (volPercent > 0)
                 _lastNonZeroVolumePercent = volPercent;
@@ -42,18 +70,52 @@ public partial class SettingsWindow : Window
             VolumeSlider.Value = s.SoundEnabled ? volPercent : 0;
             UpdateVolumeLabel(s.SoundEnabled ? volPercent : 0, s.SoundEnabled && volPercent > 0);
 
+            // Size settings
             int sizePercent = _owner.CurrentSizePercent;
             SizeSlider.Value = sizePercent;
             UpdateSizeLabel(sizePercent);
 
+            // Companion & reminder settings
             TopmostCheck.IsChecked = s.Topmost;
+            StartupCheck.IsChecked = StartupHelper.IsEnabled();
+            MouseLookCheck.IsChecked = s.MouseLookEnabled;
             EdgePeekCheck.IsChecked = s.EdgePeekEnabled;
             AutoWalkCheck.IsChecked = s.AutoWalk;
             AutoChatterCheck.IsChecked = s.AutoChatter;
+            HourlyChimeCheck.IsChecked = s.HourlyChimeEnabled;
+            BreakReminderCheck.IsChecked = s.BreakReminderEnabled;
+
+            _selectedBreakMinutes = Math.Clamp(s.BreakReminderMinutes, 15, 180);
+            UpdateBreakIntervalButtons();
         }
         finally
         {
             _isSyncing = false;
+        }
+    }
+
+    private void UpdateAffectionBarWidth()
+    {
+        if (AffectionProgressTrack == null || AffectionProgressBar == null) return;
+        double trackW = AffectionProgressTrack.ActualWidth > 0 ? AffectionProgressTrack.ActualWidth : 230;
+        AffectionProgressBar.Width = Math.Max(_lastAffectionProgress > 0 ? 8 : 0, trackW * _lastAffectionProgress);
+    }
+
+    private void AffectionProgressTrack_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        UpdateAffectionBarWidth();
+    }
+
+    private void UpdateBreakIntervalButtons()
+    {
+        Button[] buttons = [Break30Btn, Break45Btn, Break60Btn, Break90Btn];
+        foreach (var btn in buttons)
+        {
+            if (btn == null) continue;
+            bool selected = int.TryParse(btn.Tag?.ToString(), out int mins) && mins == _selectedBreakMinutes;
+            btn.Background = new SolidColorBrush(selected ? Color.FromRgb(58, 50, 117) : Color.FromRgb(36, 32, 72));
+            btn.BorderBrush = new SolidColorBrush(selected ? Color.FromRgb(154, 224, 255) : Color.FromRgb(76, 69, 130));
+            btn.Foreground = new SolidColorBrush(selected ? Colors.White : Color.FromRgb(232, 228, 255));
         }
     }
 
@@ -70,6 +132,19 @@ public partial class SettingsWindow : Window
         int px = (int)Math.Round(MainWindow.BaseSpriteSize * percent / 100.0);
         string tag = percent < 80 ? "迷你" : percent <= 115 ? "标准" : "大号";
         SizeValueText.Text = $"{percent}% · {tag} ({px}px)";
+    }
+
+    private void ApplyAllBehavior()
+    {
+        _owner.ApplyBehaviorSettings(
+            topmost: TopmostCheck.IsChecked == true,
+            edgePeek: EdgePeekCheck.IsChecked == true,
+            autoWalk: AutoWalkCheck.IsChecked == true,
+            autoChatter: AutoChatterCheck.IsChecked == true,
+            mouseLook: MouseLookCheck.IsChecked == true,
+            hourlyChime: HourlyChimeCheck.IsChecked == true,
+            breakReminder: BreakReminderCheck.IsChecked == true,
+            breakMinutes: _selectedBreakMinutes);
     }
 
     private void SoundEnabledCheck_Changed(object sender, RoutedEventArgs e)
@@ -232,22 +307,60 @@ public partial class SettingsWindow : Window
         }
     }
 
+    private void StartupCheck_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_isSyncing || !IsInitialized) return;
+        bool wantEnable = StartupCheck.IsChecked == true;
+        if (!StartupHelper.TrySetEnabled(wantEnable, out string? error))
+        {
+            _isSyncing = true;
+            try
+            {
+                StartupCheck.IsChecked = !wantEnable;
+            }
+            finally
+            {
+                _isSyncing = false;
+            }
+            MessageBox.Show($"设置开机自启失败：{error}", "星夜猫猫设置", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
     private void BehaviorCheck_Changed(object sender, RoutedEventArgs e)
     {
         if (_isSyncing || !IsInitialized) return;
         _isSyncing = true;
         try
         {
-            _owner.ApplyBehaviorSettings(
-                topmost: TopmostCheck.IsChecked == true,
-                edgePeek: EdgePeekCheck.IsChecked == true,
-                autoWalk: AutoWalkCheck.IsChecked == true,
-                autoChatter: AutoChatterCheck.IsChecked == true);
+            ApplyAllBehavior();
         }
         finally
         {
             _isSyncing = false;
         }
+    }
+
+    private void BreakIntervalButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button btn || !int.TryParse(btn.Tag?.ToString(), out int mins))
+            return;
+
+        _isSyncing = true;
+        try
+        {
+            _selectedBreakMinutes = mins;
+            UpdateBreakIntervalButtons();
+            ApplyAllBehavior();
+        }
+        finally
+        {
+            _isSyncing = false;
+        }
+    }
+
+    private void ThrowStarButton_Click(object sender, RoutedEventArgs e)
+    {
+        _owner.ThrowStarToy();
     }
 
     private void EditQuotesButton_Click(object sender, RoutedEventArgs e)

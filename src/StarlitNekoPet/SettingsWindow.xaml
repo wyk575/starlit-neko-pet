@@ -8,7 +8,7 @@
         Topmost="True"
         ResizeMode="NoResize"
         ShowInTaskbar="False"
-        Width="380"
+        Width="404"
         SizeToContent="Height"
         WindowStartupLocation="CenterScreen"
         UseLayoutRounding="True"
@@ -23,16 +23,16 @@
                 <Setter.Value>
                     <ControlTemplate TargetType="CheckBox">
                         <Border x:Name="Track"
-                                Width="46"
-                                Height="24"
-                                CornerRadius="12"
+                                Width="44"
+                                Height="22"
+                                CornerRadius="11"
                                 Background="#2B2752"
                                 BorderThickness="1"
                                 BorderBrush="#4E4885">
                             <Grid>
                                 <Ellipse x:Name="Knob"
-                                         Width="18"
-                                         Height="18"
+                                         Width="16"
+                                         Height="16"
                                          Fill="#E8E4FF"
                                          HorizontalAlignment="Left"
                                          VerticalAlignment="Center"
@@ -126,7 +126,7 @@
             <Setter Property="IsMoveToPointEnabled" Value="True" />
             <Setter Property="SnapsToDevicePixels" Value="True" />
             <Setter Property="FocusVisualStyle" Value="{x:Null}" />
-            <Setter Property="Height" Value="26" />
+            <Setter Property="Height" Value="24" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Slider">
@@ -169,14 +169,14 @@
             <Setter Property="Background" Value="#242048" />
             <Setter Property="BorderBrush" Value="#4C4582" />
             <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="Padding" Value="10,6" />
-            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Padding" Value="8,5" />
+            <Setter Property="FontSize" Value="11.5" />
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
                         <Border x:Name="Bg"
-                                CornerRadius="10"
+                                CornerRadius="9"
                                 Background="{TemplateBinding Background}"
                                 BorderBrush="{TemplateBinding BorderBrush}"
                                 BorderThickness="{TemplateBinding BorderThickness}"
@@ -281,9 +281,9 @@
             <DropShadowEffect Color="#9B7BFF" BlurRadius="22" ShadowDepth="0" Opacity="0.55" />
         </Border.Effect>
 
-        <StackPanel Margin="16,14,16,16">
+        <StackPanel Margin="16,14,16,15">
             <!-- Draggable Title Bar -->
-            <Grid Margin="2,0,0,12"
+            <Grid Margin="2,0,0,10"
                   Background="Transparent"
                   MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
                 <Grid.ColumnDefinitions>
@@ -308,181 +308,334 @@
                         Click="CloseButton_Click" />
             </Grid>
 
-            <!-- Sound Settings Card -->
-            <Border Background="#18FFFFFF"
-                    BorderBrush="#24B38CFF"
-                    BorderThickness="1"
-                    CornerRadius="14"
-                    Padding="14,12"
-                    Margin="0,0,0,10">
+            <ScrollViewer MaxHeight="620"
+                          VerticalScrollBarVisibility="Auto"
+                          HorizontalScrollBarVisibility="Disabled"
+                          Padding="0,0,2,0">
                 <StackPanel>
-                    <Grid Margin="0,0,0,10">
-                        <TextBlock Text="开启互动音效与猫猫语音"
-                                   Foreground="#F2EEFF"
-                                   FontSize="13"
-                                   VerticalAlignment="Center" />
-                        <CheckBox x:Name="SoundEnabledCheck"
-                                  HorizontalAlignment="Right"
-                                  Style="{StaticResource StarlitToggleStyle}"
-                                  Checked="SoundEnabledCheck_Changed"
-                                  Unchecked="SoundEnabledCheck_Changed" />
-                    </Grid>
+                    <!-- Affection / Bond Card -->
+                    <Border CornerRadius="14"
+                            BorderThickness="1"
+                            BorderBrush="#42FF9ED0"
+                            Padding="14,11"
+                            Margin="0,0,0,9">
+                        <Border.Background>
+                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                <GradientStop Color="#2B2358" Offset="0" />
+                                <GradientStop Color="#23183F" Offset="1" />
+                            </LinearGradientBrush>
+                        </Border.Background>
+                        <StackPanel>
+                            <Grid Margin="0,0,0,7">
+                                <TextBlock x:Name="AffectionTitleText"
+                                           Text="Lv.1 · 初见星光"
+                                           Foreground="#FFE7F4"
+                                           FontSize="13.5"
+                                           FontWeight="SemiBold"
+                                           VerticalAlignment="Center" />
+                                <Border x:Name="MultiplierBadge"
+                                        HorizontalAlignment="Right"
+                                        CornerRadius="8"
+                                        Padding="7,2"
+                                        BorderThickness="1"
+                                        BorderBrush="#70FFE680"
+                                        Background="#33FF8EC7"
+                                        Visibility="Collapsed">
+                                    <TextBlock x:Name="MultiplierBadgeText"
+                                               Text="✦ 专属 2x 心动"
+                                               Foreground="#FFF0A8"
+                                               FontSize="10.5"
+                                               FontWeight="SemiBold" />
+                                </Border>
+                            </Grid>
 
-                    <Grid Margin="0,0,0,4">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <TextBlock Text="音量大小"
-                                   Foreground="#BFB9E6"
-                                   FontSize="12"
-                                   VerticalAlignment="Center" />
-                        <TextBlock x:Name="VolumeValueText"
-                                   Grid.Column="1"
-                                   Text="75%"
-                                   Foreground="#9AE0FF"
-                                   FontSize="12"
-                                   FontWeight="SemiBold"
-                                   HorizontalAlignment="Right"
-                                   VerticalAlignment="Center"
-                                   Margin="0,0,10,0" />
-                        <Button Grid.Column="2"
-                                Content="试听"
-                                Padding="10,3"
-                                FontSize="11.5"
-                                Style="{StaticResource StarlitChipButtonStyle}"
-                                Click="TestSoundButton_Click" />
-                    </Grid>
+                            <Grid Margin="0,0,0,7">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <Border x:Name="AffectionProgressTrack"
+                                        Height="8"
+                                        CornerRadius="4"
+                                        Background="#30110C28"
+                                        VerticalAlignment="Center"
+                                        SizeChanged="AffectionProgressTrack_SizeChanged">
+                                    <Border x:Name="AffectionProgressBar"
+                                            Height="8"
+                                            Width="0"
+                                            HorizontalAlignment="Left"
+                                            CornerRadius="4">
+                                        <Border.Background>
+                                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                                <GradientStop Color="#7CD8FF" Offset="0" />
+                                                <GradientStop Color="#C48CFF" Offset="0.55" />
+                                                <GradientStop Color="#FF8EC7" Offset="1" />
+                                            </LinearGradientBrush>
+                                        </Border.Background>
+                                    </Border>
+                                </Border>
+                                <TextBlock x:Name="AffectionProgressText"
+                                           Grid.Column="1"
+                                           Text="0 / 30"
+                                           Foreground="#D5CFFF"
+                                           FontSize="11.5"
+                                           Margin="10,0,0,0"
+                                           VerticalAlignment="Center" />
+                            </Grid>
 
-                    <Slider x:Name="VolumeSlider"
-                            Minimum="0"
-                            Maximum="100"
-                            IsSnapToTickEnabled="True"
-                            TickFrequency="1"
-                            Style="{StaticResource StarlitSliderStyle}"
-                            ValueChanged="VolumeSlider_ValueChanged"
-                            PreviewMouseLeftButtonUp="VolumeSlider_PreviewMouseLeftButtonUp"
-                            PreviewKeyUp="VolumeSlider_PreviewKeyUp"
-                            Thumb.DragCompleted="VolumeSlider_DragCompleted" />
+                            <Grid>
+                                <TextBlock x:Name="AffectionStatsText"
+                                           Text="🐟 投喂 0 次 · ✨ 抓星星 0 次"
+                                           Foreground="#C5BEEA"
+                                           FontSize="11.5"
+                                           VerticalAlignment="Center" />
+                                <Button Content="抛星星 ✨"
+                                        HorizontalAlignment="Right"
+                                        Padding="10,3"
+                                        FontSize="11"
+                                        Style="{StaticResource StarlitChipButtonStyle}"
+                                        Click="ThrowStarButton_Click" />
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Sound Settings Card -->
+                    <Border Background="#18FFFFFF"
+                            BorderBrush="#24B38CFF"
+                            BorderThickness="1"
+                            CornerRadius="14"
+                            Padding="14,10"
+                            Margin="0,0,0,9">
+                        <StackPanel>
+                            <Grid Margin="0,0,0,8">
+                                <TextBlock Text="开启互动音效与猫猫语音"
+                                           Foreground="#F2EEFF"
+                                           FontSize="12.5"
+                                           VerticalAlignment="Center" />
+                                <CheckBox x:Name="SoundEnabledCheck"
+                                          HorizontalAlignment="Right"
+                                          Style="{StaticResource StarlitToggleStyle}"
+                                          Checked="SoundEnabledCheck_Changed"
+                                          Unchecked="SoundEnabledCheck_Changed" />
+                            </Grid>
+
+                            <Grid Margin="0,0,0,3">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="音量大小"
+                                           Foreground="#BFB9E6"
+                                           FontSize="12"
+                                           VerticalAlignment="Center" />
+                                <TextBlock x:Name="VolumeValueText"
+                                           Grid.Column="1"
+                                           Text="75%"
+                                           Foreground="#9AE0FF"
+                                           FontSize="12"
+                                           FontWeight="SemiBold"
+                                           HorizontalAlignment="Right"
+                                           VerticalAlignment="Center"
+                                           Margin="0,0,10,0" />
+                                <Button Grid.Column="2"
+                                        Content="试听"
+                                        Padding="10,2.5"
+                                        FontSize="11"
+                                        Style="{StaticResource StarlitChipButtonStyle}"
+                                        Click="TestSoundButton_Click" />
+                            </Grid>
+
+                            <Slider x:Name="VolumeSlider"
+                                    Minimum="0"
+                                    Maximum="100"
+                                    IsSnapToTickEnabled="True"
+                                    TickFrequency="1"
+                                    Style="{StaticResource StarlitSliderStyle}"
+                                    ValueChanged="VolumeSlider_ValueChanged"
+                                    PreviewMouseLeftButtonUp="VolumeSlider_PreviewMouseLeftButtonUp"
+                                    PreviewKeyUp="VolumeSlider_PreviewKeyUp"
+                                    Thumb.DragCompleted="VolumeSlider_DragCompleted" />
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Size Settings Card -->
+                    <Border Background="#18FFFFFF"
+                            BorderBrush="#24B38CFF"
+                            BorderThickness="1"
+                            CornerRadius="14"
+                            Padding="14,10"
+                            Margin="0,0,0,9">
+                        <StackPanel>
+                            <Grid Margin="0,0,0,3">
+                                <TextBlock Text="猫猫体型大小"
+                                           Foreground="#F2EEFF"
+                                           FontSize="12.5"
+                                           VerticalAlignment="Center" />
+                                <TextBlock x:Name="SizeValueText"
+                                           Text="100% · 标准 (210px)"
+                                           Foreground="#FF9ED0"
+                                           FontSize="12"
+                                           FontWeight="SemiBold"
+                                           HorizontalAlignment="Right"
+                                           VerticalAlignment="Center" />
+                            </Grid>
+
+                            <Slider x:Name="SizeSlider"
+                                    Minimum="30"
+                                    Maximum="150"
+                                    IsSnapToTickEnabled="True"
+                                    TickFrequency="1"
+                                    Style="{StaticResource StarlitSliderStyle}"
+                                    Margin="0,2,0,7"
+                                    ValueChanged="SizeSlider_ValueChanged"
+                                    PreviewMouseLeftButtonUp="SizeSlider_PreviewMouseLeftButtonUp"
+                                    PreviewKeyUp="SizeSlider_PreviewKeyUp"
+                                    Thumb.DragCompleted="SizeSlider_DragCompleted" />
+
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="8" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="8" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Button Grid.Column="0"
+                                        Content="迷你 60%"
+                                        Tag="60"
+                                        Style="{StaticResource StarlitChipButtonStyle}"
+                                        Click="SizePresetButton_Click" />
+                                <Button Grid.Column="2"
+                                        Content="标准 100%"
+                                        Tag="100"
+                                        Style="{StaticResource StarlitChipButtonStyle}"
+                                        Click="SizePresetButton_Click" />
+                                <Button Grid.Column="4"
+                                        Content="大号 130%"
+                                        Tag="130"
+                                        Style="{StaticResource StarlitChipButtonStyle}"
+                                        Click="SizePresetButton_Click" />
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Companion & Reminder Card -->
+                    <Border Background="#18FFFFFF"
+                            BorderBrush="#24B38CFF"
+                            BorderThickness="1"
+                            CornerRadius="14"
+                            Padding="14,9"
+                            Margin="0,0,0,12">
+                        <StackPanel>
+                            <Grid Margin="0,3.5">
+                                <TextBlock Text="总是置顶显示"
+                                           Foreground="#EAE5FF"
+                                           FontSize="12"
+                                           VerticalAlignment="Center" />
+                                <CheckBox x:Name="TopmostCheck"
+                                          HorizontalAlignment="Right"
+                                          Style="{StaticResource StarlitToggleStyle}"
+                                          Checked="BehaviorCheck_Changed"
+                                          Unchecked="BehaviorCheck_Changed" />
+                            </Grid>
+                            <Grid Margin="0,3.5">
+                                <TextBlock Text="随 Windows 开机自动启动"
+                                           Foreground="#EAE5FF"
+                                           FontSize="12"
+                                           VerticalAlignment="Center" />
+                                <CheckBox x:Name="StartupCheck"
+                                          HorizontalAlignment="Right"
+                                          Style="{StaticResource StarlitToggleStyle}"
+                                          Checked="StartupCheck_Changed"
+                                          Unchecked="StartupCheck_Changed" />
+                            </Grid>
+                            <Grid Margin="0,3.5">
+                                <TextBlock Text="跟着鼠标偷偷看你"
+                                           Foreground="#EAE5FF"
+                                           FontSize="12"
+                                           VerticalAlignment="Center" />
+                                <CheckBox x:Name="MouseLookCheck"
+                                          HorizontalAlignment="Right"
+                                          Style="{StaticResource StarlitToggleStyle}"
+                                          Checked="BehaviorCheck_Changed"
+                                          Unchecked="BehaviorCheck_Changed" />
+                            </Grid>
+                            <Grid Margin="0,3.5">
+                                <TextBlock Text="自动吸附屏幕边缘探头"
+                                           Foreground="#EAE5FF"
+                                           FontSize="12"
+                                           VerticalAlignment="Center" />
+                                <CheckBox x:Name="EdgePeekCheck"
+                                          HorizontalAlignment="Right"
+                                          Style="{StaticResource StarlitToggleStyle}"
+                                          Checked="BehaviorCheck_Changed"
+                                          Unchecked="BehaviorCheck_Changed" />
+                            </Grid>
+                            <Grid Margin="0,3.5">
+                                <TextBlock Text="沿任务栏自主散步与小动作"
+                                           Foreground="#EAE5FF"
+                                           FontSize="12"
+                                           VerticalAlignment="Center" />
+                                <CheckBox x:Name="AutoWalkCheck"
+                                          HorizontalAlignment="Right"
+                                          Style="{StaticResource StarlitToggleStyle}"
+                                          Checked="BehaviorCheck_Changed"
+                                          Unchecked="BehaviorCheck_Changed" />
+                            </Grid>
+                            <Grid Margin="0,3.5">
+                                <TextBlock Text="定时自动撒娇气泡"
+                                           Foreground="#EAE5FF"
+                                           FontSize="12"
+                                           VerticalAlignment="Center" />
+                                <CheckBox x:Name="AutoChatterCheck"
+                                          HorizontalAlignment="Right"
+                                          Style="{StaticResource StarlitToggleStyle}"
+                                          Checked="BehaviorCheck_Changed"
+                                          Unchecked="BehaviorCheck_Changed" />
+                            </Grid>
+                            <Grid Margin="0,3.5">
+                                <TextBlock Text="整点报时暖心问候"
+                                           Foreground="#EAE5FF"
+                                           FontSize="12"
+                                           VerticalAlignment="Center" />
+                                <CheckBox x:Name="HourlyChimeCheck"
+                                          HorizontalAlignment="Right"
+                                          Style="{StaticResource StarlitToggleStyle}"
+                                          Checked="BehaviorCheck_Changed"
+                                          Unchecked="BehaviorCheck_Changed" />
+                            </Grid>
+                            <Grid Margin="0,3.5">
+                                <TextBlock Text="久坐喝水 / 深夜催睡提醒"
+                                           Foreground="#EAE5FF"
+                                           FontSize="12"
+                                           VerticalAlignment="Center" />
+                                <CheckBox x:Name="BreakReminderCheck"
+                                          HorizontalAlignment="Right"
+                                          Style="{StaticResource StarlitToggleStyle}"
+                                          Checked="BehaviorCheck_Changed"
+                                          Unchecked="BehaviorCheck_Changed" />
+                            </Grid>
+
+                            <Grid Margin="0,6,0,2">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="6" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="6" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="6" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Button x:Name="Break30Btn" Grid.Column="0" Content="30分" Tag="30" Padding="4,4" Style="{StaticResource StarlitChipButtonStyle}" Click="BreakIntervalButton_Click" />
+                                <Button x:Name="Break45Btn" Grid.Column="2" Content="45分" Tag="45" Padding="4,4" Style="{StaticResource StarlitChipButtonStyle}" Click="BreakIntervalButton_Click" />
+                                <Button x:Name="Break60Btn" Grid.Column="4" Content="60分" Tag="60" Padding="4,4" Style="{StaticResource StarlitChipButtonStyle}" Click="BreakIntervalButton_Click" />
+                                <Button x:Name="Break90Btn" Grid.Column="6" Content="90分" Tag="90" Padding="4,4" Style="{StaticResource StarlitChipButtonStyle}" Click="BreakIntervalButton_Click" />
+                            </Grid>
+                        </StackPanel>
+                    </Border>
                 </StackPanel>
-            </Border>
-
-            <!-- Size Settings Card -->
-            <Border Background="#18FFFFFF"
-                    BorderBrush="#24B38CFF"
-                    BorderThickness="1"
-                    CornerRadius="14"
-                    Padding="14,12"
-                    Margin="0,0,0,10">
-                <StackPanel>
-                    <Grid Margin="0,0,0,4">
-                        <TextBlock Text="猫猫体型大小"
-                                   Foreground="#F2EEFF"
-                                   FontSize="13"
-                                   VerticalAlignment="Center" />
-                        <TextBlock x:Name="SizeValueText"
-                                   Text="100% · 标准 (210px)"
-                                   Foreground="#FF9ED0"
-                                   FontSize="12"
-                                   FontWeight="SemiBold"
-                                   HorizontalAlignment="Right"
-                                   VerticalAlignment="Center" />
-                    </Grid>
-
-                    <Slider x:Name="SizeSlider"
-                            Minimum="30"
-                            Maximum="150"
-                            IsSnapToTickEnabled="True"
-                            TickFrequency="1"
-                            Style="{StaticResource StarlitSliderStyle}"
-                            Margin="0,2,0,8"
-                            ValueChanged="SizeSlider_ValueChanged"
-                            PreviewMouseLeftButtonUp="SizeSlider_PreviewMouseLeftButtonUp"
-                            PreviewKeyUp="SizeSlider_PreviewKeyUp"
-                            Thumb.DragCompleted="SizeSlider_DragCompleted" />
-
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="8" />
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="8" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <Button Grid.Column="0"
-                                Content="迷你 60%"
-                                Tag="60"
-                                Style="{StaticResource StarlitChipButtonStyle}"
-                                Click="SizePresetButton_Click" />
-                        <Button Grid.Column="2"
-                                Content="标准 100%"
-                                Tag="100"
-                                Style="{StaticResource StarlitChipButtonStyle}"
-                                Click="SizePresetButton_Click" />
-                        <Button Grid.Column="4"
-                                Content="大号 130%"
-                                Tag="130"
-                                Style="{StaticResource StarlitChipButtonStyle}"
-                                Click="SizePresetButton_Click" />
-                    </Grid>
-                </StackPanel>
-            </Border>
-
-            <!-- Interaction Preferences Card -->
-            <Border Background="#18FFFFFF"
-                    BorderBrush="#24B38CFF"
-                    BorderThickness="1"
-                    CornerRadius="14"
-                    Padding="14,10"
-                    Margin="0,0,0,14">
-                <StackPanel>
-                    <Grid Margin="0,4">
-                        <TextBlock Text="总是置顶显示"
-                                   Foreground="#EAE5FF"
-                                   FontSize="12.5"
-                                   VerticalAlignment="Center" />
-                        <CheckBox x:Name="TopmostCheck"
-                                  HorizontalAlignment="Right"
-                                  Style="{StaticResource StarlitToggleStyle}"
-                                  Checked="BehaviorCheck_Changed"
-                                  Unchecked="BehaviorCheck_Changed" />
-                    </Grid>
-                    <Grid Margin="0,4">
-                        <TextBlock Text="自动吸附屏幕边缘探头"
-                                   Foreground="#EAE5FF"
-                                   FontSize="12.5"
-                                   VerticalAlignment="Center" />
-                        <CheckBox x:Name="EdgePeekCheck"
-                                  HorizontalAlignment="Right"
-                                  Style="{StaticResource StarlitToggleStyle}"
-                                  Checked="BehaviorCheck_Changed"
-                                  Unchecked="BehaviorCheck_Changed" />
-                    </Grid>
-                    <Grid Margin="0,4">
-                        <TextBlock Text="沿任务栏自主散步与小动作"
-                                   Foreground="#EAE5FF"
-                                   FontSize="12.5"
-                                   VerticalAlignment="Center" />
-                        <CheckBox x:Name="AutoWalkCheck"
-                                  HorizontalAlignment="Right"
-                                  Style="{StaticResource StarlitToggleStyle}"
-                                  Checked="BehaviorCheck_Changed"
-                                  Unchecked="BehaviorCheck_Changed" />
-                    </Grid>
-                    <Grid Margin="0,4">
-                        <TextBlock Text="定时自动撒娇气泡"
-                                   Foreground="#EAE5FF"
-                                   FontSize="12.5"
-                                   VerticalAlignment="Center" />
-                        <CheckBox x:Name="AutoChatterCheck"
-                                  HorizontalAlignment="Right"
-                                  Style="{StaticResource StarlitToggleStyle}"
-                                  Checked="BehaviorCheck_Changed"
-                                  Unchecked="BehaviorCheck_Changed" />
-                    </Grid>
-                </StackPanel>
-            </Border>
+            </ScrollViewer>
 
             <!-- Footer Actions -->
             <Grid>
