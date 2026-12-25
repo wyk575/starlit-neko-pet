@@ -1,0 +1,501 @@
+<Window x:Class="StarlitNekoPet.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="星夜猫猫设置"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        Topmost="True"
+        ResizeMode="NoResize"
+        ShowInTaskbar="False"
+        Width="380"
+        SizeToContent="Height"
+        WindowStartupLocation="CenterScreen"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True"
+        FontFamily="Microsoft YaHei UI, Segoe UI">
+    <Window.Resources>
+        <!-- Starlit capsule toggle switch -->
+        <Style x:Key="StarlitToggleStyle" TargetType="CheckBox">
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="CheckBox">
+                        <Border x:Name="Track"
+                                Width="46"
+                                Height="24"
+                                CornerRadius="12"
+                                Background="#2B2752"
+                                BorderThickness="1"
+                                BorderBrush="#4E4885">
+                            <Grid>
+                                <Ellipse x:Name="Knob"
+                                         Width="18"
+                                         Height="18"
+                                         Fill="#E8E4FF"
+                                         HorizontalAlignment="Left"
+                                         VerticalAlignment="Center"
+                                         Margin="2,0,0,0">
+                                    <Ellipse.Effect>
+                                        <DropShadowEffect Color="#140D33" BlurRadius="6" ShadowDepth="0" Opacity="0.6" />
+                                    </Ellipse.Effect>
+                                </Ellipse>
+                            </Grid>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Track" Property="Background">
+                                    <Setter.Value>
+                                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                            <GradientStop Color="#7C6CFF" Offset="0" />
+                                            <GradientStop Color="#FF8EC7" Offset="1" />
+                                        </LinearGradientBrush>
+                                    </Setter.Value>
+                                </Setter>
+                                <Setter TargetName="Track" Property="BorderBrush" Value="#C4A6FF" />
+                                <Setter TargetName="Knob" Property="HorizontalAlignment" Value="Right" />
+                                <Setter TargetName="Knob" Property="Margin" Value="0,0,2,0" />
+                                <Setter TargetName="Knob" Property="Fill" Value="#FFFFFF" />
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Track" Property="BorderBrush" Value="#9AE0FF" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Track" Property="Opacity" Value="0.45" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Slider RepeatButton templates -->
+        <Style x:Key="SliderTrackButtonStyle" TargetType="RepeatButton">
+            <Setter Property="OverridesDefaultStyle" Value="True" />
+            <Setter Property="IsTabStop" Value="False" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RepeatButton">
+                        <Border Background="{TemplateBinding Background}" CornerRadius="3" Height="6" />
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Starlit pearl thumb -->
+        <Style x:Key="StarlitThumbStyle" TargetType="Thumb">
+            <Setter Property="Width" Value="18" />
+            <Setter Property="Height" Value="18" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="OverridesDefaultStyle" Value="True" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Thumb">
+                        <Grid>
+                            <Ellipse x:Name="Halo"
+                                     Width="18"
+                                     Height="18"
+                                     Fill="#FFFFFF"
+                                     Stroke="#B38CFF"
+                                     StrokeThickness="2">
+                                <Ellipse.Effect>
+                                    <DropShadowEffect Color="#9B7BFF" BlurRadius="10" ShadowDepth="0" Opacity="0.75" />
+                                </Ellipse.Effect>
+                            </Ellipse>
+                            <Ellipse Width="6" Height="6" Fill="#8F7CFF" Opacity="0.55" />
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Halo" Property="Stroke" Value="#7CD8FF" />
+                            </Trigger>
+                            <Trigger Property="IsDragging" Value="True">
+                                <Setter TargetName="Halo" Property="Stroke" Value="#FF8EC7" />
+                                <Setter TargetName="Halo" Property="Width" Value="20" />
+                                <Setter TargetName="Halo" Property="Height" Value="20" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Starlit gradient slider -->
+        <Style x:Key="StarlitSliderStyle" TargetType="Slider">
+            <Setter Property="IsMoveToPointEnabled" Value="True" />
+            <Setter Property="SnapsToDevicePixels" Value="True" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Height" Value="26" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Slider">
+                        <Grid VerticalAlignment="Center">
+                            <Border Height="6"
+                                    CornerRadius="3"
+                                    Background="#2E2958"
+                                    VerticalAlignment="Center" />
+                            <Track x:Name="PART_Track" VerticalAlignment="Center">
+                                <Track.DecreaseRepeatButton>
+                                    <RepeatButton Command="{x:Static Slider.DecreaseLarge}"
+                                                  Style="{StaticResource SliderTrackButtonStyle}">
+                                        <RepeatButton.Background>
+                                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                                <GradientStop Color="#7CD8FF" Offset="0" />
+                                                <GradientStop Color="#B38CFF" Offset="0.55" />
+                                                <GradientStop Color="#FF8EC7" Offset="1" />
+                                            </LinearGradientBrush>
+                                        </RepeatButton.Background>
+                                    </RepeatButton>
+                                </Track.DecreaseRepeatButton>
+                                <Track.IncreaseRepeatButton>
+                                    <RepeatButton Command="{x:Static Slider.IncreaseLarge}"
+                                                  Style="{StaticResource SliderTrackButtonStyle}"
+                                                  Background="Transparent" />
+                                </Track.IncreaseRepeatButton>
+                                <Track.Thumb>
+                                    <Thumb Style="{StaticResource StarlitThumbStyle}" />
+                                </Track.Thumb>
+                            </Track>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Secondary chip button -->
+        <Style x:Key="StarlitChipButtonStyle" TargetType="Button">
+            <Setter Property="Foreground" Value="#E8E4FF" />
+            <Setter Property="Background" Value="#242048" />
+            <Setter Property="BorderBrush" Value="#4C4582" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Padding" Value="10,6" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bg"
+                                CornerRadius="10"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bg" Property="Background" Value="#342E66" />
+                                <Setter TargetName="Bg" Property="BorderBrush" Value="#9AE0FF" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bg" Property="Background" Value="#453C85" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Primary gradient button -->
+        <Style x:Key="StarlitPrimaryButtonStyle" TargetType="Button">
+            <Setter Property="Foreground" Value="#FFFFFF" />
+            <Setter Property="Padding" Value="20,7" />
+            <Setter Property="FontSize" Value="12.5" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bg"
+                                CornerRadius="11"
+                                BorderThickness="1"
+                                BorderBrush="#D0B8FF"
+                                Padding="{TemplateBinding Padding}">
+                            <Border.Background>
+                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                    <GradientStop Color="#7C6CFF" Offset="0" />
+                                    <GradientStop Color="#C97DFF" Offset="0.55" />
+                                    <GradientStop Color="#FF8EC7" Offset="1" />
+                                </LinearGradientBrush>
+                            </Border.Background>
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bg" Property="Opacity" Value="0.92" />
+                                <Setter TargetName="Bg" Property="BorderBrush" Value="#FFFFFF" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bg" Property="Opacity" Value="0.82" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Header close icon button -->
+        <Style x:Key="StarlitCloseButtonStyle" TargetType="Button">
+            <Setter Property="Width" Value="28" />
+            <Setter Property="Height" Value="28" />
+            <Setter Property="Foreground" Value="#C8C2EC" />
+            <Setter Property="Background" Value="#20FFFFFF" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bg"
+                                CornerRadius="9"
+                                Background="{TemplateBinding Background}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bg" Property="Background" Value="#48FF7AA8" />
+                                <Setter Property="Foreground" Value="#FFFFFF" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bg" Property="Background" Value="#70FF7AA8" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <Border Margin="14"
+            CornerRadius="20"
+            Background="#F514122B"
+            BorderThickness="1.5">
+        <Border.BorderBrush>
+            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                <GradientStop Color="#7CD8FF" Offset="0" />
+                <GradientStop Color="#B38CFF" Offset="0.5" />
+                <GradientStop Color="#FF8EC7" Offset="1" />
+            </LinearGradientBrush>
+        </Border.BorderBrush>
+        <Border.Effect>
+            <DropShadowEffect Color="#9B7BFF" BlurRadius="22" ShadowDepth="0" Opacity="0.55" />
+        </Border.Effect>
+
+        <StackPanel Margin="16,14,16,16">
+            <!-- Draggable Title Bar -->
+            <Grid Margin="2,0,0,12"
+                  Background="Transparent"
+                  MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="✦ "
+                               Foreground="#9AE0FF"
+                               FontSize="15"
+                               FontWeight="Bold"
+                               VerticalAlignment="Center" />
+                    <TextBlock Text="星夜猫猫设置"
+                               Foreground="#F6F3FF"
+                               FontSize="15"
+                               FontWeight="SemiBold"
+                               VerticalAlignment="Center" />
+                </StackPanel>
+                <Button Grid.Column="1"
+                        Content="✕"
+                        Style="{StaticResource StarlitCloseButtonStyle}"
+                        Click="CloseButton_Click" />
+            </Grid>
+
+            <!-- Sound Settings Card -->
+            <Border Background="#18FFFFFF"
+                    BorderBrush="#24B38CFF"
+                    BorderThickness="1"
+                    CornerRadius="14"
+                    Padding="14,12"
+                    Margin="0,0,0,10">
+                <StackPanel>
+                    <Grid Margin="0,0,0,10">
+                        <TextBlock Text="开启互动音效与猫猫语音"
+                                   Foreground="#F2EEFF"
+                                   FontSize="13"
+                                   VerticalAlignment="Center" />
+                        <CheckBox x:Name="SoundEnabledCheck"
+                                  HorizontalAlignment="Right"
+                                  Style="{StaticResource StarlitToggleStyle}"
+                                  Checked="SoundEnabledCheck_Changed"
+                                  Unchecked="SoundEnabledCheck_Changed" />
+                    </Grid>
+
+                    <Grid Margin="0,0,0,4">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="音量大小"
+                                   Foreground="#BFB9E6"
+                                   FontSize="12"
+                                   VerticalAlignment="Center" />
+                        <TextBlock x:Name="VolumeValueText"
+                                   Grid.Column="1"
+                                   Text="75%"
+                                   Foreground="#9AE0FF"
+                                   FontSize="12"
+                                   FontWeight="SemiBold"
+                                   HorizontalAlignment="Right"
+                                   VerticalAlignment="Center"
+                                   Margin="0,0,10,0" />
+                        <Button Grid.Column="2"
+                                Content="试听"
+                                Padding="10,3"
+                                FontSize="11.5"
+                                Style="{StaticResource StarlitChipButtonStyle}"
+                                Click="TestSoundButton_Click" />
+                    </Grid>
+
+                    <Slider x:Name="VolumeSlider"
+                            Minimum="0"
+                            Maximum="100"
+                            IsSnapToTickEnabled="True"
+                            TickFrequency="1"
+                            Style="{StaticResource StarlitSliderStyle}"
+                            ValueChanged="VolumeSlider_ValueChanged"
+                            PreviewMouseLeftButtonUp="VolumeSlider_PreviewMouseLeftButtonUp"
+                            PreviewKeyUp="VolumeSlider_PreviewKeyUp"
+                            Thumb.DragCompleted="VolumeSlider_DragCompleted" />
+                </StackPanel>
+            </Border>
+
+            <!-- Size Settings Card -->
+            <Border Background="#18FFFFFF"
+                    BorderBrush="#24B38CFF"
+                    BorderThickness="1"
+                    CornerRadius="14"
+                    Padding="14,12"
+                    Margin="0,0,0,10">
+                <StackPanel>
+                    <Grid Margin="0,0,0,4">
+                        <TextBlock Text="猫猫体型大小"
+                                   Foreground="#F2EEFF"
+                                   FontSize="13"
+                                   VerticalAlignment="Center" />
+                        <TextBlock x:Name="SizeValueText"
+                                   Text="100% · 标准 (210px)"
+                                   Foreground="#FF9ED0"
+                                   FontSize="12"
+                                   FontWeight="SemiBold"
+                                   HorizontalAlignment="Right"
+                                   VerticalAlignment="Center" />
+                    </Grid>
+
+                    <Slider x:Name="SizeSlider"
+                            Minimum="30"
+                            Maximum="150"
+                            IsSnapToTickEnabled="True"
+                            TickFrequency="1"
+                            Style="{StaticResource StarlitSliderStyle}"
+                            Margin="0,2,0,8"
+                            ValueChanged="SizeSlider_ValueChanged"
+                            PreviewMouseLeftButtonUp="SizeSlider_PreviewMouseLeftButtonUp"
+                            PreviewKeyUp="SizeSlider_PreviewKeyUp"
+                            Thumb.DragCompleted="SizeSlider_DragCompleted" />
+
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="8" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="8" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Button Grid.Column="0"
+                                Content="迷你 60%"
+                                Tag="60"
+                                Style="{StaticResource StarlitChipButtonStyle}"
+                                Click="SizePresetButton_Click" />
+                        <Button Grid.Column="2"
+                                Content="标准 100%"
+                                Tag="100"
+                                Style="{StaticResource StarlitChipButtonStyle}"
+                                Click="SizePresetButton_Click" />
+                        <Button Grid.Column="4"
+                                Content="大号 130%"
+                                Tag="130"
+                                Style="{StaticResource StarlitChipButtonStyle}"
+                                Click="SizePresetButton_Click" />
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <!-- Interaction Preferences Card -->
+            <Border Background="#18FFFFFF"
+                    BorderBrush="#24B38CFF"
+                    BorderThickness="1"
+                    CornerRadius="14"
+                    Padding="14,10"
+                    Margin="0,0,0,14">
+                <StackPanel>
+                    <Grid Margin="0,4">
+                        <TextBlock Text="总是置顶显示"
+                                   Foreground="#EAE5FF"
+                                   FontSize="12.5"
+                                   VerticalAlignment="Center" />
+                        <CheckBox x:Name="TopmostCheck"
+                                  HorizontalAlignment="Right"
+                                  Style="{StaticResource StarlitToggleStyle}"
+                                  Checked="BehaviorCheck_Changed"
+                                  Unchecked="BehaviorCheck_Changed" />
+                    </Grid>
+                    <Grid Margin="0,4">
+                        <TextBlock Text="自动吸附屏幕边缘探头"
+                                   Foreground="#EAE5FF"
+                                   FontSize="12.5"
+                                   VerticalAlignment="Center" />
+                        <CheckBox x:Name="EdgePeekCheck"
+                                  HorizontalAlignment="Right"
+                                  Style="{StaticResource StarlitToggleStyle}"
+                                  Checked="BehaviorCheck_Changed"
+                                  Unchecked="BehaviorCheck_Changed" />
+                    </Grid>
+                    <Grid Margin="0,4">
+                        <TextBlock Text="沿任务栏自主散步与小动作"
+                                   Foreground="#EAE5FF"
+                                   FontSize="12.5"
+                                   VerticalAlignment="Center" />
+                        <CheckBox x:Name="AutoWalkCheck"
+                                  HorizontalAlignment="Right"
+                                  Style="{StaticResource StarlitToggleStyle}"
+                                  Checked="BehaviorCheck_Changed"
+                                  Unchecked="BehaviorCheck_Changed" />
+                    </Grid>
+                    <Grid Margin="0,4">
+                        <TextBlock Text="定时自动撒娇气泡"
+                                   Foreground="#EAE5FF"
+                                   FontSize="12.5"
+                                   VerticalAlignment="Center" />
+                        <CheckBox x:Name="AutoChatterCheck"
+                                  HorizontalAlignment="Right"
+                                  Style="{StaticResource StarlitToggleStyle}"
+                                  Checked="BehaviorCheck_Changed"
+                                  Unchecked="BehaviorCheck_Changed" />
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <!-- Footer Actions -->
+            <Grid>
+                <Button Content="编辑私人台词"
+                        HorizontalAlignment="Left"
+                        Padding="14,7"
+                        Style="{StaticResource StarlitChipButtonStyle}"
+                        Click="EditQuotesButton_Click" />
+                <Button Content="完成"
+                        HorizontalAlignment="Right"
+                        Style="{StaticResource StarlitPrimaryButtonStyle}"
+                        Click="CloseButton_Click" />
+            </Grid>
+        </StackPanel>
+    </Border>
+</Window>

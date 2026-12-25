@@ -39,6 +39,7 @@ public sealed class PetSettings
     public double? Left { get; set; }
     public double? Top { get; set; }
     public int SizePreset { get; set; } = 1; // 0=迷你(160), 1=标准(210), 2=大号(270)
+    public int? SizePercent { get; set; } // 30..150, null 表示从旧 SizePreset 迁移
     public bool Topmost { get; set; } = true;
     public bool AutoChatter { get; set; } = true;
     public bool SoundEnabled { get; set; } = true;
@@ -62,7 +63,15 @@ internal sealed class FloatingParticle
 
 public partial class MainWindow : Window
 {
-    private static readonly int[] SizePresets = [160, 210, 270];
+    public const int BaseSpriteSize = 210;
+    public const int MinSizePercent = 30;
+    public const int MaxSizePercent = 150;
+    private static readonly int[] LegacyPresetPercents = [76, 100, 129]; // 对应旧 160/210/270
+    private int _currentSizePercent = 100;
+    private SettingsWindow? _settingsWindow;
+
+    public PetSettings CurrentSettings => _settings;
+    public int CurrentSizePercent => _currentSizePercent;
 
     private readonly string _baseDir;
     private readonly string _userDataDir;
@@ -173,7 +182,7 @@ public partial class MainWindow : Window
         LoadSettings();
         _sound.Enabled = _settings.SoundEnabled;
         _sound.Volume = Math.Clamp(_settings.SoundVolume, 0.0, 1.0);
-        ApplySizePreset(_settings.SizePreset, save: false);
+        ApplySizePercent(ResolveInitialSizePercent(), save: false);
         Topmost = _settings.Topmost;
         RestoreOrSnapPosition();
 
@@ -211,7 +220,7 @@ public partial class MainWindow : Window
         _peekRetractTimer.Tick += (_, _) =>
         {
             _peekRetractTimer.Stop();
-            if (_dockEdge != DockEdge.None && _isPeekExpanded && !_isDragging && !_isMenuOpen && !PetImage.IsMouseOver)
+            if (_dockEdge != DockEdge.None && _isPeekExpanded && !_isDragging && !_isMenuOpen && _settingsWindow == null && !PetImage.IsMouseOver)
             {
                 _isPeekExpanded = false;
                 if (_state != PetState.Sleep)
@@ -461,11 +470,20 @@ public partial class MainWindow : Window
         SaveSettings();
     }
 
-    private void ApplySizePreset(int presetIndex, bool save = true)
+    private int ResolveInitialSizePercent()
     {
-        presetIndex = Math.Clamp(presetIndex, 0, SizePresets.Length - 1);
-        _settings.SizePreset = presetIndex;
-        int spriteSize = SizePresets[presetIndex];
+        if (_settings.SizePercent.HasValue)
+            return Math.Clamp(_settings.SizePercent.Value, MinSizePercent, MaxSizePercent);
+        return LegacyPresetPercents[Math.Clamp(_settings.SizePreset, 0, LegacyPresetPercents.Length - 1)];
+    }
+
+    public void ApplySizePercent(int percent, bool save = true)
+    {
+        percent = Math.Clamp(percent, MinSizePercent, MaxSizePercent);
+        _currentSizePercent = percent;
+        _settings.SizePercent = percent;
+        _settings.SizePreset = percent < 80 ? 0 : percent <= 115 ? 1 : 2;
+        int spriteSize = (int)Math.Round(BaseSpriteSize * percent / 100.0);
 
         double oldBottom = Top + Height;
         double oldCenter = Left + Width / 2.0;
@@ -477,20 +495,32 @@ public partial class MainWindow : Window
 
         if (IsLoaded)
         {
+            var work = SystemParameters.WorkArea;
             if (_dockEdge != DockEdge.None)
             {
-                _dockTopY = oldBottom - Height;
+                _dockTopY = Math.Clamp(oldBottom - Height, work.Top - 10, work.Bottom - Height + 4);
                 Top = _dockTopY;
                 Left = _isPeekExpanded ? GetEdgeFullX(_dockEdge) : GetEdgePeekX(_dockEdge);
             }
             else
             {
-                Left = oldCenter - Width / 2.0;
-                Top = oldBottom - Height;
+                double padX = (Width - SpriteHost.Width) / 2.0;
+                Left = Math.Clamp(oldCenter - Width / 2.0, work.Left - padX, work.Right - padX - SpriteHost.Width);
+                Top = Math.Clamp(oldBottom - Height, work.Top - 20, work.Bottom - Height + 8);
             }
         }
 
-        if (save) SaveSettings();
+        if (save)
+        {
+            SaveSettings();
+            _settingsWindow?.RefreshFromOwner();
+        }
+    }
+
+    private void ApplySizePreset(int presetIndex, bool save = true)
+    {
+        int[] presetPercents = [60, 100, 130];
+        ApplySizePercent(presetPercents[Math.Clamp(presetIndex, 0, presetPercents.Length - 1)], save);
     }
 
     private void TriggerSquash(double amount)
@@ -1160,7 +1190,7 @@ public partial class MainWindow : Window
 
     private void PetImage_MouseLeave(object sender, MouseEventArgs e)
     {
-        if (_dockEdge != DockEdge.None && _isPeekExpanded && !_isDragging && !_isMenuOpen)
+        if (_dockEdge != DockEdge.None && _isPeekExpanded && !_isDragging && !_isMenuOpen && _settingsWindow == null)
         {
             _peekRetractTimer.Stop();
             _peekRetractTimer.Start();
@@ -1242,13 +1272,14 @@ public partial class MainWindow : Window
             _lastInteractionSec = _elapsedSec;
 
             // Auto-dock onto left or right screen edge only when truly pressed against the border!
-            if (_settings.EdgePeekEnabled && spriteLeft <= work.Left - 22)
+            double edgeMargin = SpriteHost.Width * 0.105; // 标准 210px 时约 22px，30% 迷你时约 6.6px
+            if (_settings.EdgePeekEnabled && spriteLeft <= work.Left - edgeMargin)
             {
                 DockToEdge(DockEdge.Left, startCollapsed: true, announce: true);
                 TriggerSquash(0.12);
                 return;
             }
-            if (_settings.EdgePeekEnabled && spriteRight >= work.Right + 22)
+            if (_settings.EdgePeekEnabled && spriteRight >= work.Right + edgeMargin)
             {
                 DockToEdge(DockEdge.Right, startCollapsed: true, announce: true);
                 TriggerSquash(0.12);
@@ -1329,25 +1360,111 @@ public partial class MainWindow : Window
 
     private void ToggleSoundEnabled()
     {
-        _settings.SoundEnabled = !_settings.SoundEnabled;
-        _sound.Enabled = _settings.SoundEnabled;
-        SaveSettings();
-        SyncMenuChecks();
-        if (_settings.SoundEnabled) _sound.PlayChimeOnly("pet");
+        SetSoundEnabled(!_settings.SoundEnabled, playPreview: true);
     }
 
-    private void SetSoundVolume(double vol)
+    public void SetSoundEnabled(bool enabled, bool playPreview = true)
     {
-        _settings.SoundVolume = Math.Clamp(vol, 0.0, 1.0);
-        _sound.Volume = _settings.SoundVolume;
-        if (!_settings.SoundEnabled)
-        {
-            _settings.SoundEnabled = true;
-            _sound.Enabled = true;
-        }
+        _settings.SoundEnabled = enabled;
+        _sound.Enabled = enabled;
         SaveSettings();
         SyncMenuChecks();
-        _sound.PlayChimeOnly("pet");
+        if (enabled && playPreview && _settings.SoundVolume > 0.001)
+            _sound.PlayChimeOnly("pet");
+    }
+
+    public void SetSoundVolume(double vol, bool playPreview = true, bool save = true)
+    {
+        vol = Math.Clamp(vol, 0.0, 1.0);
+        _settings.SoundVolume = vol;
+        _sound.Volume = vol;
+        bool shouldEnable = vol > 0.001;
+        _settings.SoundEnabled = shouldEnable;
+        _sound.Enabled = shouldEnable;
+        if (save) SaveSettings();
+        SyncMenuChecks();
+        if (playPreview && shouldEnable)
+            _sound.PlayChimeOnly("pet");
+    }
+
+    public void PlayPreviewChime()
+    {
+        if (_settings.SoundEnabled && _settings.SoundVolume > 0.001)
+            _sound.PlayChimeOnly("pet");
+    }
+
+    public void SaveSettingsNow() => SaveSettings();
+
+    public void ApplyBehaviorSettings(bool topmost, bool edgePeek, bool autoWalk, bool autoChatter)
+    {
+        _settings.Topmost = topmost;
+        Topmost = topmost;
+
+        _settings.AutoWalk = autoWalk;
+        if (!autoWalk && _walkTargetX.HasValue)
+        {
+            _walkTargetX = null;
+            _facingDir = 1.0;
+            SetState(PetState.Idle);
+        }
+
+        _settings.EdgePeekEnabled = edgePeek;
+        if (!edgePeek && _dockEdge != DockEdge.None)
+        {
+            Left = GetEdgeFullX(_dockEdge);
+            _dockEdge = DockEdge.None;
+            _isPeekExpanded = false;
+            SetState(PetState.Idle);
+        }
+
+        _settings.AutoChatter = autoChatter;
+        SaveSettings();
+        SyncMenuChecks();
+    }
+
+    public void OpenUserQuotesFromSettings() => OpenQuotesFile();
+
+    private void OpenSettingsWindow()
+    {
+        _peekRetractTimer.Stop();
+        if (_settingsWindow != null)
+        {
+            if (!_settingsWindow.IsVisible) _settingsWindow.Show();
+            _settingsWindow.Activate();
+            _settingsWindow.RefreshFromOwner();
+            return;
+        }
+
+        _settingsWindow = new SettingsWindow(this);
+        var work = SystemParameters.WorkArea;
+        const double estW = 380;
+        const double estH = 470;
+        double desiredX = _dockEdge == DockEdge.Left
+            ? work.Left + 240
+            : _dockEdge == DockEdge.Right
+                ? work.Right - estW - 240
+                : Left - estW - 12;
+        if (desiredX < work.Left + 16)
+            desiredX = Left + Width + 12;
+        if (desiredX + estW > work.Right - 16)
+            desiredX = (work.Left + work.Right - estW) / 2.0;
+
+        double desiredY = Math.Clamp(Top + Height - estH, work.Top + 24, work.Bottom - estH - 24);
+        _settingsWindow.WindowStartupLocation = WindowStartupLocation.Manual;
+        _settingsWindow.Left = Math.Clamp(desiredX, work.Left + 16, Math.Max(work.Left + 16, work.Right - estW - 16));
+        _settingsWindow.Top = Math.Clamp(desiredY, work.Top + 16, Math.Max(work.Top + 16, work.Bottom - estH - 16));
+
+        _settingsWindow.Closed += (_, _) =>
+        {
+            _settingsWindow = null;
+            if (_dockEdge != DockEdge.None && _isPeekExpanded && !PetImage.IsMouseOver)
+            {
+                _peekRetractTimer.Stop();
+                _peekRetractTimer.Start();
+            }
+        };
+        _settingsWindow.Show();
+        _settingsWindow.Activate();
     }
 
     private void ToggleVisibility()
@@ -1375,6 +1492,8 @@ public partial class MainWindow : Window
 
     private void ExitApp()
     {
+        _settingsWindow?.Close();
+        _settingsWindow = null;
         SaveSettings();
         _sound.Dispose();
         if (_notifyIcon != null)
@@ -1401,6 +1520,7 @@ public partial class MainWindow : Window
         if (_trayEdgePeekItem != null) _trayEdgePeekItem.Checked = _settings.EdgePeekEnabled;
         if (_traySoundItem != null) _traySoundItem.Checked = _settings.SoundEnabled;
         if (_trayToggleVisItem != null) _trayToggleVisItem.Text = IsVisible ? "隐藏猫猫" : "显示猫猫";
+        _settingsWindow?.RefreshFromOwner();
     }
 
     private void BuildWpfContextMenu()
@@ -1417,6 +1537,8 @@ public partial class MainWindow : Window
             }
         };
 
+        menu.Items.Add(MakeWpfItem("打开设置面板 (音量 / 体型) ⚙️", (_, _) => OpenSettingsWindow()));
+        menu.Items.Add(new Separator());
         menu.Items.Add(MakeWpfItem("投喂星光小鱼干 🐟", (_, _) => FeedSnack()));
         menu.Items.Add(MakeWpfItem("给猫猫比个心 💖", (_, _) => DoWinkKiss()));
         menu.Items.Add(MakeWpfItem("听猫猫说句情话 ✨", (_, _) => SaySweetQuote()));
@@ -1450,9 +1572,11 @@ public partial class MainWindow : Window
         menu.Items.Add(_wpfAutoWalkItem);
 
         var sizeMenu = new MenuItem { Header = "体型大小" };
-        sizeMenu.Items.Add(MakeWpfItem("迷你 (160px)", (_, _) => ApplySizePreset(0)));
-        sizeMenu.Items.Add(MakeWpfItem("标准 (210px)", (_, _) => ApplySizePreset(1)));
-        sizeMenu.Items.Add(MakeWpfItem("大号 (270px)", (_, _) => ApplySizePreset(2)));
+        sizeMenu.Items.Add(MakeWpfItem("迷你 (60%)", (_, _) => ApplySizePreset(0)));
+        sizeMenu.Items.Add(MakeWpfItem("标准 (100% · 默认)", (_, _) => ApplySizePreset(1)));
+        sizeMenu.Items.Add(MakeWpfItem("大号 (130%)", (_, _) => ApplySizePreset(2)));
+        sizeMenu.Items.Add(new Separator());
+        sizeMenu.Items.Add(MakeWpfItem("自由调整 (30% ~ 150%)...", (_, _) => OpenSettingsWindow()));
         menu.Items.Add(sizeMenu);
 
         _wpfTopmostItem = new MenuItem { Header = "总是置顶", IsCheckable = true, IsChecked = _settings.Topmost };
@@ -1468,9 +1592,12 @@ public partial class MainWindow : Window
         menu.Items.Add(_wpfSoundItem);
 
         var volMenu = new MenuItem { Header = "音效音量" };
+        volMenu.Items.Add(MakeWpfItem("静音 (0%)", (_, _) => SetSoundVolume(0.0)));
         volMenu.Items.Add(MakeWpfItem("轻声 (35%)", (_, _) => SetSoundVolume(0.35)));
         volMenu.Items.Add(MakeWpfItem("适中 (75%)", (_, _) => SetSoundVolume(0.75)));
         volMenu.Items.Add(MakeWpfItem("响亮 (100%)", (_, _) => SetSoundVolume(1.0)));
+        volMenu.Items.Add(new Separator());
+        volMenu.Items.Add(MakeWpfItem("自由调整 (0 ~ 100)...", (_, _) => OpenSettingsWindow()));
         menu.Items.Add(volMenu);
 
         _wpfToggleVisItem = MakeWpfItem("隐藏猫猫", (_, _) => ToggleVisibility());
@@ -1523,6 +1650,8 @@ public partial class MainWindow : Window
     private void BuildTrayIcon()
     {
         var trayMenu = new Forms.ContextMenuStrip();
+        trayMenu.Items.Add("打开设置面板 (音量 / 体型) ⚙️", null, (_, _) => Dispatcher.Invoke(OpenSettingsWindow));
+        trayMenu.Items.Add(new Forms.ToolStripSeparator());
         trayMenu.Items.Add("投喂星光小鱼干 🐟", null, (_, _) => Dispatcher.Invoke(FeedSnack));
         trayMenu.Items.Add("给猫猫比个心 💖", null, (_, _) => Dispatcher.Invoke(DoWinkKiss));
         trayMenu.Items.Add("听猫猫说句情话 ✨", null, (_, _) => Dispatcher.Invoke(SaySweetQuote));
@@ -1556,9 +1685,11 @@ public partial class MainWindow : Window
         trayMenu.Items.Add(_trayAutoWalkItem);
 
         var sizeItem = new Forms.ToolStripMenuItem("体型大小");
-        sizeItem.DropDownItems.Add("迷你 (160px)", null, (_, _) => Dispatcher.Invoke(() => ApplySizePreset(0)));
-        sizeItem.DropDownItems.Add("标准 (210px)", null, (_, _) => Dispatcher.Invoke(() => ApplySizePreset(1)));
-        sizeItem.DropDownItems.Add("大号 (270px)", null, (_, _) => Dispatcher.Invoke(() => ApplySizePreset(2)));
+        sizeItem.DropDownItems.Add("迷你 (60%)", null, (_, _) => Dispatcher.Invoke(() => ApplySizePreset(0)));
+        sizeItem.DropDownItems.Add("标准 (100% · 默认)", null, (_, _) => Dispatcher.Invoke(() => ApplySizePreset(1)));
+        sizeItem.DropDownItems.Add("大号 (130%)", null, (_, _) => Dispatcher.Invoke(() => ApplySizePreset(2)));
+        sizeItem.DropDownItems.Add(new Forms.ToolStripSeparator());
+        sizeItem.DropDownItems.Add("自由调整 (30% ~ 150%)...", null, (_, _) => Dispatcher.Invoke(OpenSettingsWindow));
         trayMenu.Items.Add(sizeItem);
 
         _trayTopmostItem = new Forms.ToolStripMenuItem("总是置顶") { Checked = _settings.Topmost };
@@ -1574,9 +1705,12 @@ public partial class MainWindow : Window
         trayMenu.Items.Add(_traySoundItem);
 
         var trayVolItem = new Forms.ToolStripMenuItem("音效音量");
+        trayVolItem.DropDownItems.Add("静音 (0%)", null, (_, _) => Dispatcher.Invoke(() => SetSoundVolume(0.0)));
         trayVolItem.DropDownItems.Add("轻声 (35%)", null, (_, _) => Dispatcher.Invoke(() => SetSoundVolume(0.35)));
         trayVolItem.DropDownItems.Add("适中 (75%)", null, (_, _) => Dispatcher.Invoke(() => SetSoundVolume(0.75)));
         trayVolItem.DropDownItems.Add("响亮 (100%)", null, (_, _) => Dispatcher.Invoke(() => SetSoundVolume(1.0)));
+        trayVolItem.DropDownItems.Add(new Forms.ToolStripSeparator());
+        trayVolItem.DropDownItems.Add("自由调整 (0 ~ 100)...", null, (_, _) => Dispatcher.Invoke(OpenSettingsWindow));
         trayMenu.Items.Add(trayVolItem);
 
         _trayToggleVisItem = new Forms.ToolStripMenuItem("隐藏猫猫");
@@ -1604,6 +1738,8 @@ public partial class MainWindow : Window
 
     protected override void OnClosed(EventArgs e)
     {
+        _settingsWindow?.Close();
+        _settingsWindow = null;
         _sound.Dispose();
         if (_notifyIcon != null)
         {
