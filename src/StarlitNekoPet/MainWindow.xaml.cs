@@ -58,6 +58,8 @@ public sealed class PetSettings
     public double AffectionMultiplier { get; set; } = 1.0; // 开源标准默认 1.0x
     public int SnacksFedCount { get; set; } = 0;
     public int StarsCaughtCount { get; set; } = 0;
+    public string LastAffectionDate { get; set; } = "";
+    public int DailyAffectionGained { get; set; } = 0;
 }
 
 public readonly record struct AffectionStatus(
@@ -69,7 +71,10 @@ public readonly record struct AffectionStatus(
     double Progress,
     double Multiplier,
     int SnacksFed,
-    int StarsCaught);
+    int StarsCaught,
+    int DailyGained,
+    int DailyCap,
+    bool IsMaxLevel);
 
 internal sealed class FloatingParticle
 {
@@ -88,6 +93,8 @@ public partial class MainWindow : Window
     public const int BaseSpriteSize = 210;
     public const int MinSizePercent = 30;
     public const int MaxSizePercent = 150;
+    public const int BaseDailyAffectionCap = 60;
+    public const int MaxTotalAffectionPoints = 800;
     private static readonly int[] LegacyPresetPercents = [76, 100, 129]; // 对应旧 160/210/270
     private static readonly (int Level, string Title, int MinPoints)[] AffectionTiers =
     [
@@ -101,8 +108,16 @@ public partial class MainWindow : Window
 
     private int _currentSizePercent = 100;
     private SettingsWindow? _settingsWindow;
-    private DateTime _lastPatAffectionUtc = DateTime.MinValue;
+    private readonly Dictionary<string, DateTime> _affectionCooldowns = new(StringComparer.OrdinalIgnoreCase);
+    private bool _notifiedDailyCapToday;
+    private string? _lastReportedQuoteError;
+    private bool _missingAssets;
     private bool _isCheckingUpdate;
+
+    // Rapid-click anti-glitch & dizzy protection
+    private DateTime _lastActionTriggerUtc = DateTime.MinValue;
+    private readonly Queue<DateTime> _rapidClickWindow = new();
+    private DateTime _dizzyUntilUtc = DateTime.MinValue;
 
     // Star chase toy physics
     private StarToyWindow? _starToyWindow;
@@ -234,7 +249,33 @@ public partial class MainWindow : Window
         _sound = new SoundManager(_baseDir);
 
         LoadSprites();
+        if (!_sprites.ContainsKey(PetState.Idle))
+        {
+            _missingAssets = true;
+            _peekRetractTimer = new DispatcherTimer();
+            _animTimer = new DispatcherTimer();
+            _bubbleHideTimer = new DispatcherTimer();
+            _stateRevertTimer = new DispatcherTimer();
+            _idleAmbientTimer = new DispatcherTimer();
+            _autoBehaviorTimer = new DispatcherTimer();
+            _careTimer = new DispatcherTimer();
+            MessageBox.Show(
+                "未找到猫猫立绘素材（Assets\\idle.png）！\n请先把压缩包完整解压后再启动，不要只单独复制 exe 哦～",
+                "星夜猫耳桌宠",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+            Application.Current.Shutdown();
+            return;
+        }
+
+        string appIco = Path.Combine(_baseDir, "Assets", "app.ico");
+        if (File.Exists(appIco))
+        {
+            try { Icon = BitmapFrame.Create(new Uri(appIco, UriKind.Absolute)); } catch { }
+        }
+
         LoadSettings();
+        EnsureDailyAffectionDate();
         _sound.Enabled = _settings.SoundEnabled;
         _sound.Volume = Math.Clamp(_settings.SoundVolume, 0.0, 1.0);
         ApplySizePercent(ResolveInitialSizePercent(), save: false);
@@ -616,24 +657,96 @@ public partial class MainWindow : Window
         _bubbleHideTimer.Start();
     }
 
+    private void PlayLineWithCustomPriority(string chimeKey, string? voiceCategory, string quoteCategory, double bubbleSec = 4.2)
+    {
+        string? custom = _quotes.TryPickCustom(quoteCategory);
+        if (custom != null)
+        {
+            _sound.PlayChimeOnly(chimeKey);
+            ShowBubble(custom, bubbleSec);
+            return;
+        }
+
+        if (!string.IsNullOrEmpty(_quotes.LastUserJsonError)
+            && !string.Equals(_lastReportedQuoteError, _quotes.LastUserJsonError, StringComparison.Ordinal))
+        {
+            _lastReportedQuoteError = _quotes.LastUserJsonError;
+            _sound.PlayChimeOnly("peek");
+            ShowBubble("私人台词文件 quotes.local.json 格式好像写错了一点点，暂时先用默认台词啦～检查下逗号和引号哦！", 6.0);
+            return;
+        }
+        if (string.IsNullOrEmpty(_quotes.LastUserJsonError))
+            _lastReportedQuoteError = null;
+
+        string? cap = _sound.PlayInteraction(chimeKey, voiceCategory);
+        ShowBubble(cap ?? _quotes.Pick(quoteCategory), bubbleSec);
+    }
+
+    public void SummonToDesktop()
+    {
+        if (_missingAssets) return;
+        CancelStarChase();
+        _walkTargetX = null;
+        _facingDir = 1.0;
+        _stateRevertTimer.Stop();
+        if (!IsVisible) Show();
+        SnapToBottomRight();
+        Topmost = _settings.Topmost;
+        Activate();
+        TriggerSquash(0.16);
+        TriggerJump(1, 210);
+        SpawnBurstParticles(8);
+        _sound.PlayChimeOnly("wake");
+        ShowBubble("我在这里呀～被你再点一次召唤出来啦✨", 4.4);
+        SyncMenuChecks();
+    }
+
     private void PerformHeadPat()
     {
+        var now = DateTime.UtcNow;
         _lastInteractionSec = _elapsedSec;
         _walkTargetX = null;
         _facingDir = 1.0;
         _stateRevertTimer.Stop();
 
+        // Track rapid clicks in a 2.5s rolling window to keep catgirl from getting glitched!
+        _rapidClickWindow.Enqueue(now);
+        while (_rapidClickWindow.Count > 0 && (now - _rapidClickWindow.Peek()).TotalSeconds > 2.5)
+            _rapidClickWindow.Dequeue();
+
+        if (now < _dizzyUntilUtc)
+        {
+            TriggerSquash(0.05);
+            return;
+        }
+
+        if (_rapidClickWindow.Count >= 9)
+        {
+            _rapidClickWindow.Clear();
+            _comboCount = 0;
+            _spinRemainSec = 0;
+            _dizzyUntilUtc = now.AddSeconds(2.6);
+            SetState(_rng.NextDouble() < 0.5 ? PetState.Pout : PetState.Trip);
+            TriggerSquash(0.16);
+            SpawnTripStars();
+            _sound.PlayChimeOnly("trip");
+            ShowBubble("喂喂喂！点太快猫猫要转晕啦，歇两秒再摸嘛！(>_<)", 3.2);
+            _stateRevertTimer.Interval = TimeSpan.FromSeconds(2.8);
+            _stateRevertTimer.Start();
+            return;
+        }
+
         if (IsPeekingCollapsed())
         {
             _isPeekExpanded = true;
             _peekRetractTimer.Stop();
+            _lastActionTriggerUtc = now;
             SetState(PetState.Wave);
             TriggerJump(1, 180);
             SpawnBurstParticles(7);
-            string? cap = _sound.PlayInteraction("peek", "peek");
-            ShowBubble(cap ?? _quotes.Pick("peek"), 4.0);
+            PlayLineWithCustomPriority("peek", "peek", "peek", 4.0);
             _lastPeekVoiceSec = _elapsedSec;
-            AddAffection(2, respectCooldown: true);
+            AddAffection(2, "pat", 3.0);
             _stateRevertTimer.Interval = TimeSpan.FromSeconds(3.2);
             _stateRevertTimer.Start();
             return;
@@ -648,25 +761,39 @@ public partial class MainWindow : Window
         // Gentle wake if sleeping (single click never puts cat to sleep!)
         if (_state == PetState.Sleep)
         {
+            _lastActionTriggerUtc = now;
             SetState(PetState.Happy);
             TriggerSquash(0.16);
             TriggerJump(1, 180);
             SpawnBurstParticles(6);
-            string? cap = _sound.PlayInteraction("wake", "wake");
-            ShowBubble(cap ?? _quotes.Pick("wake"), 4.2);
-            AddAffection(2, respectCooldown: true);
+            PlayLineWithCustomPriority("wake", "wake", "wake", 4.2);
+            AddAffection(2, "pat", 3.0);
             _stateRevertTimer.Interval = TimeSpan.FromSeconds(3.4);
             _stateRevertTimer.Start();
             return;
         }
 
         // Track rapid headpat combo!
-        var now = DateTime.UtcNow;
-        if ((now - _lastPatUtc).TotalMilliseconds <= 2200)
+        double sinceLastPatMs = (now - _lastPatUtc).TotalMilliseconds;
+        if (sinceLastPatMs <= 2200)
             _comboCount++;
         else
             _comboCount = 1;
         _lastPatUtc = now;
+
+        // Avoid interrupting spins, stumbles, or spamming animations/voices (< 480ms throttle)
+        bool busy = _spinRemainSec > 0.08 || _starTripRemainSec > 0;
+        bool throttled = (now - _lastActionTriggerUtc).TotalMilliseconds < 480;
+        if (busy || (throttled && _comboCount < 5))
+        {
+            TriggerSquash(0.07);
+            SpawnBurstParticles(2);
+            _stateRevertTimer.Interval = TimeSpan.FromSeconds(3.4);
+            _stateRevertTimer.Start();
+            return;
+        }
+
+        _lastActionTriggerUtc = now;
 
         if (_comboCount >= 5)
         {
@@ -674,9 +801,8 @@ public partial class MainWindow : Window
             SetState(PetState.Wink);
             TriggerSpin();
             SpawnBurstParticles(16);
-            string? cap = _sound.PlayInteraction("combo", "combo");
-            ShowBubble(cap ?? _quotes.Pick("combo"), 5.0);
-            AddAffection(8);
+            PlayLineWithCustomPriority("combo", "combo", "combo", 5.0);
+            AddAffection(8, "combo", 8.0);
             _stateRevertTimer.Interval = TimeSpan.FromSeconds(4.2);
             _stateRevertTimer.Start();
             return;
@@ -693,47 +819,47 @@ public partial class MainWindow : Window
                 SetState(PetState.Happy);
                 TriggerJump(2, 235);
                 SpawnBurstParticles(8);
-                ShowBubble(_sound.PlayInteraction("pet", "pet") ?? _quotes.Pick("pet"), 4.2);
+                PlayLineWithCustomPriority("pet", "pet", "pet", 4.2);
                 break;
             case 1: // Shy wiggle
                 SetState(PetState.Shy);
                 TriggerSquash(0.16);
                 SpawnBurstParticles(9);
-                ShowBubble(_sound.PlayInteraction("shy", "shy") ?? _quotes.Pick("shy"), 4.4);
+                PlayLineWithCustomPriority("shy", "shy", "shy", 4.4);
                 break;
             case 2: // Wink & 360° spin kiss
                 SetState(PetState.Wink);
                 TriggerSpin();
                 SpawnBurstParticles(11);
-                ShowBubble(_sound.PlayInteraction("wink", "wink") ?? _quotes.Pick("wink"), 4.4);
+                PlayLineWithCustomPriority("wink", "wink", "wink", 4.4);
                 break;
             case 3: // Wave & cheerful hop
                 SetState(PetState.Wave);
                 TriggerJump(1, 220);
                 SpawnBurstParticles(7);
-                ShowBubble(_sound.PlayInteraction("pet", "wave") ?? _quotes.Pick("wave"), 4.2);
+                PlayLineWithCustomPriority("pet", "wave", "wave", 4.2);
                 break;
             case 4: // Curious tilt
                 SetState(PetState.Curious);
                 TriggerSquash(0.12);
                 SpawnBurstParticles(6);
-                ShowBubble(_sound.PlayInteraction("peek", "curious") ?? _quotes.Pick("curious"), 4.2);
+                PlayLineWithCustomPriority("peek", "curious", "curious", 4.2);
                 break;
             case 5: // Joyful twirling dance
                 SetState(PetState.Dance);
                 TriggerSpin();
                 SpawnBurstParticles(12);
-                ShowBubble(_sound.PlayInteraction("wink", "dance") ?? _quotes.Pick("dance"), 4.5);
+                PlayLineWithCustomPriority("wink", "dance", "dance", 4.5);
                 break;
             default: // Cute tsundere pout
                 SetState(PetState.Pout);
                 TriggerSquash(0.14);
                 SpawnBurstParticles(6);
-                ShowBubble(_sound.PlayInteraction("shy", "pout") ?? _quotes.Pick("pout"), 4.5);
+                PlayLineWithCustomPriority("shy", "pout", "pout", 4.5);
                 break;
         }
 
-        AddAffection(2, respectCooldown: true);
+        AddAffection(2, "pat", 3.0);
         _stateRevertTimer.Interval = TimeSpan.FromSeconds(3.6);
         _stateRevertTimer.Start();
     }
@@ -750,9 +876,8 @@ public partial class MainWindow : Window
         SetState(PetState.Eat);
         TriggerSquash(0.14);
         SpawnBurstParticles(8, snackMode: true);
-        string? cap = _sound.PlayInteraction("eat", "eat");
-        ShowBubble(cap ?? _quotes.Pick("eat"), 4.5);
-        AddAffection(6, isSnack: true);
+        PlayLineWithCustomPriority("eat", "eat", "eat", 4.5);
+        AddAffection(6, "snack", 15.0, isSnack: true);
         _stateRevertTimer.Interval = TimeSpan.FromSeconds(4.0);
         _stateRevertTimer.Start();
     }
@@ -769,9 +894,8 @@ public partial class MainWindow : Window
         SetState(PetState.Wink);
         TriggerSpin();
         SpawnBurstParticles(12);
-        string? cap = _sound.PlayInteraction("wink", "wink");
-        ShowBubble(cap ?? _quotes.Pick("wink"), 4.5);
-        AddAffection(3);
+        PlayLineWithCustomPriority("wink", "wink", "wink", 4.5);
+        AddAffection(3, "wink", 10.0);
         _stateRevertTimer.Interval = TimeSpan.FromSeconds(3.8);
         _stateRevertTimer.Start();
     }
@@ -791,21 +915,31 @@ public partial class MainWindow : Window
         SpawnBurstParticles(9);
         if (aff.Level >= 4 && _rng.NextDouble() < 0.55)
         {
-            _sound.PlayChimeOnly("sweet");
-            ShowBubble(_quotes.Pick("sweetHigh"), 5.0);
+            PlayLineWithCustomPriority("sweet", null, "sweetHigh", 5.0);
         }
         else
         {
-            string? cap = _sound.PlayInteraction("sweet", "sweet");
-            ShowBubble(cap ?? _quotes.Pick("sweet"), 4.8);
+            PlayLineWithCustomPriority("sweet", "sweet", "sweet", 4.8);
         }
-        AddAffection(3);
+        AddAffection(3, "sweet", 10.0);
         _stateRevertTimer.Interval = TimeSpan.FromSeconds(4.0);
         _stateRevertTimer.Start();
     }
 
+    private void EnsureDailyAffectionDate()
+    {
+        string today = DateTime.Now.ToString("yyyy-MM-dd");
+        if (!string.Equals(_settings.LastAffectionDate, today, StringComparison.Ordinal))
+        {
+            _settings.LastAffectionDate = today;
+            _settings.DailyAffectionGained = 0;
+            _notifiedDailyCapToday = false;
+        }
+    }
+
     public AffectionStatus GetAffectionStatus()
     {
+        EnsureDailyAffectionDate();
         int pts = Math.Max(0, _settings.AffectionPoints);
         int idx = 0;
         for (int i = 0; i < AffectionTiers.Length; i++)
@@ -819,24 +953,74 @@ public partial class MainWindow : Window
             ? Math.Clamp((double)(pts - cur.MinPoints) / Math.Max(1, nextMin.Value - cur.MinPoints), 0.0, 1.0)
             : 1.0;
         double mult = Math.Clamp(_settings.AffectionMultiplier, 0.5, 5.0);
-        return new AffectionStatus(cur.Level, cur.Title, pts, cur.MinPoints, nextMin, progress, mult, _settings.SnacksFedCount, _settings.StarsCaughtCount);
+        int dailyCap = Math.Max(BaseDailyAffectionCap, (int)Math.Round(BaseDailyAffectionCap * mult));
+        bool isMax = pts >= MaxTotalAffectionPoints;
+        return new AffectionStatus(
+            cur.Level,
+            cur.Title,
+            pts,
+            cur.MinPoints,
+            nextMin,
+            progress,
+            mult,
+            _settings.SnacksFedCount,
+            _settings.StarsCaughtCount,
+            Math.Max(0, _settings.DailyAffectionGained),
+            dailyCap,
+            isMax);
     }
 
-    private void AddAffection(int basePoints, bool isSnack = false, bool isStarCatch = false, bool respectCooldown = false)
+    private void AddAffection(int basePoints, string sourceKey, double cooldownSec, bool isSnack = false, bool isStarCatch = false)
     {
-        if (respectCooldown)
-        {
-            var now = DateTime.UtcNow;
-            if ((now - _lastPatAffectionUtc).TotalSeconds < 1.2)
-                return;
-            _lastPatAffectionUtc = now;
-        }
-
-        int oldLevel = GetAffectionStatus().Level;
-        int gain = Math.Max(1, (int)Math.Round(basePoints * Math.Clamp(_settings.AffectionMultiplier, 0.5, 5.0)));
-        _settings.AffectionPoints = Math.Max(0, _settings.AffectionPoints) + gain;
+        EnsureDailyAffectionDate();
         if (isSnack) _settings.SnacksFedCount++;
         if (isStarCatch) _settings.StarsCaughtCount++;
+
+        var before = GetAffectionStatus();
+        if (before.IsMaxLevel)
+        {
+            // Never clamp down existing points if already above 800; just stop adding!
+            if (isSnack || isStarCatch) SaveSettings();
+            _settingsWindow?.RefreshFromOwner();
+            return;
+        }
+
+        if (before.DailyGained >= before.DailyCap)
+        {
+            if (!_notifiedDailyCapToday)
+            {
+                _notifiedDailyCapToday = true;
+                ShowBubble("今天的喜欢已经装得满满当当啦～明天再来找猫猫攒新星光哦💖", 5.2);
+            }
+            if (isSnack || isStarCatch) SaveSettings();
+            _settingsWindow?.RefreshFromOwner();
+            return;
+        }
+
+        var now = DateTime.UtcNow;
+        if (_affectionCooldowns.TryGetValue(sourceKey, out var lastUtc)
+            && (now - lastUtc).TotalSeconds < cooldownSec)
+        {
+            if (isSnack || isStarCatch) SaveSettings();
+            _settingsWindow?.RefreshFromOwner();
+            return;
+        }
+        _affectionCooldowns[sourceKey] = now;
+
+        int rawGain = Math.Max(1, (int)Math.Round(basePoints * before.Multiplier));
+        int remainDaily = before.DailyCap - before.DailyGained;
+        int remainTotal = MaxTotalAffectionPoints - before.Points;
+        int gain = Math.Min(rawGain, Math.Min(remainDaily, remainTotal));
+        if (gain <= 0)
+        {
+            if (isSnack || isStarCatch) SaveSettings();
+            _settingsWindow?.RefreshFromOwner();
+            return;
+        }
+
+        int oldLevel = before.Level;
+        _settings.AffectionPoints = before.Points + gain;
+        _settings.DailyAffectionGained = before.DailyGained + gain;
         SaveSettings();
         _settingsWindow?.RefreshFromOwner();
 
@@ -848,6 +1032,11 @@ public partial class MainWindow : Window
             SpawnBurstParticles(18);
             _sound.PlayChimeOnly("levelup");
             ShowBubble($"✦ 羁绊升级！现在是 Lv.{after.Level}「{after.Title}」啦，猫猫越来越黏你了喵～", 5.6);
+        }
+        else if (after.DailyGained >= after.DailyCap && !_notifiedDailyCapToday)
+        {
+            _notifiedDailyCapToday = true;
+            ShowBubble($"✦ 今天的喜欢已经装得满满当当啦（+{after.DailyGained}/{after.DailyCap}）～明天再来攒新星光哦💖", 5.2);
         }
     }
 
@@ -913,8 +1102,7 @@ public partial class MainWindow : Window
 
         _facingDir = dir > 0 ? -1.0 : 1.0;
         SetState(PetState.Run);
-        string? launchCap = _sound.PlayInteraction("peek", "starlaunch");
-        ShowBubble(launchCap ?? "哇！小星星飞出去啦，看猫猫去把它扑回来✨", 2.8);
+        PlayLineWithCustomPriority("peek", "starlaunch", "run", 2.8);
     }
 
     private void PutToSleep()
@@ -925,8 +1113,7 @@ public partial class MainWindow : Window
         _stateRevertTimer.Stop();
         SetState(PetState.Sleep);
         TriggerSquash(-0.06);
-        string? cap = _sound.PlayInteraction("sleep", "sleep");
-        ShowBubble(cap ?? _quotes.Pick("sleep"), 3.8);
+        PlayLineWithCustomPriority("sleep", "sleep", "sleep", 3.8);
         SpawnZzzParticle();
     }
 
@@ -950,55 +1137,55 @@ public partial class MainWindow : Window
             case PetState.Happy:
                 TriggerJump(2, 235);
                 SpawnBurstParticles(8);
-                ShowBubble(_sound.PlayInteraction("pet", "pet") ?? _quotes.Pick("pet"), 4.0);
+                PlayLineWithCustomPriority("pet", "pet", "pet", 4.0);
                 break;
             case PetState.Shy:
                 TriggerSquash(0.14);
                 SpawnBurstParticles(7);
-                ShowBubble(_sound.PlayInteraction("shy", "shy") ?? _quotes.Pick("shy"), 4.0);
+                PlayLineWithCustomPriority("shy", "shy", "shy", 4.0);
                 break;
             case PetState.Wink:
                 TriggerSpin();
                 SpawnBurstParticles(11);
-                ShowBubble(_sound.PlayInteraction("wink", "wink") ?? _quotes.Pick("wink"), 4.0);
+                PlayLineWithCustomPriority("wink", "wink", "wink", 4.0);
                 break;
             case PetState.Eat:
                 TriggerSquash(0.12);
                 SpawnBurstParticles(8, snackMode: true);
-                ShowBubble(_sound.PlayInteraction("eat", "eat") ?? _quotes.Pick("eat"), 4.0);
+                PlayLineWithCustomPriority("eat", "eat", "eat", 4.0);
                 break;
             case PetState.Stretch:
                 TriggerSquash(-0.10);
-                ShowBubble(_sound.PlayInteraction("sleep", "stretch") ?? _quotes.Pick("stretch"), 4.0);
+                PlayLineWithCustomPriority("sleep", "stretch", "stretch", 4.0);
                 break;
             case PetState.Curious:
                 TriggerSquash(0.10);
-                ShowBubble(_sound.PlayInteraction("peek", "curious") ?? _quotes.Pick("curious"), 4.0);
+                PlayLineWithCustomPriority("peek", "curious", "curious", 4.0);
                 break;
             case PetState.Wave:
                 TriggerJump(1, 210);
                 SpawnBurstParticles(6);
-                ShowBubble(_sound.PlayInteraction("pet", "wave") ?? _quotes.Pick("wave"), 4.0);
+                PlayLineWithCustomPriority("pet", "wave", "wave", 4.0);
                 break;
             case PetState.Run:
                 TriggerJump(1, 225);
                 SpawnRunDust(dir: 1.0);
-                ShowBubble(_sound.PlayInteraction("peek", "starlaunch") ?? _quotes.Pick("run"), 3.6);
+                PlayLineWithCustomPriority("peek", "starlaunch", "run", 3.6);
                 break;
             case PetState.Trip:
                 TriggerSquash(0.18);
                 SpawnTripStars();
-                ShowBubble(_sound.PlayInteraction("trip", "trip") ?? _quotes.Pick("trip"), 4.6);
+                PlayLineWithCustomPriority("trip", "trip", "trip", 4.6);
                 break;
             case PetState.Dance:
                 TriggerSpin();
                 SpawnBurstParticles(12);
-                ShowBubble(_sound.PlayInteraction("wink", "dance") ?? _quotes.Pick("dance"), 4.4);
+                PlayLineWithCustomPriority("wink", "dance", "dance", 4.4);
                 break;
             case PetState.Pout:
                 TriggerSquash(0.14);
                 SpawnBurstParticles(6);
-                ShowBubble(_sound.PlayInteraction("shy", "pout") ?? _quotes.Pick("pout"), 4.4);
+                PlayLineWithCustomPriority("shy", "pout", "pout", 4.4);
                 break;
         }
 
@@ -1237,8 +1424,7 @@ public partial class MainWindow : Window
                 _stateRevertTimer.Interval = TimeSpan.FromSeconds(4.2);
                 _stateRevertTimer.Start();
             }
-            string? cap = _sound.PlayInteraction(isLateNight ? "sleep" : "pet", isLateNight ? "night" : "break");
-            ShowBubble(cap ?? _quotes.Pick(isLateNight ? "nightReminder" : "breakReminder"), 6.5);
+            PlayLineWithCustomPriority(isLateNight ? "sleep" : "pet", isLateNight ? "night" : "break", isLateNight ? "nightReminder" : "breakReminder", 6.5);
         }
     }
 
@@ -1387,8 +1573,7 @@ public partial class MainWindow : Window
                     SetState(PetState.Trip);
                     TriggerSquash(0.18);
                     SpawnTripStars();
-                    string? tripCap = _sound.PlayInteraction("trip", "trip");
-                    ShowBubble(tripCap ?? _quotes.Pick("trip"), 4.6);
+                    PlayLineWithCustomPriority("trip", "trip", "trip", 4.6);
                 }
                 else
                 {
@@ -1435,9 +1620,8 @@ public partial class MainWindow : Window
                         TriggerJump(1, 240);
                         TriggerSquash(0.16);
                         SpawnBurstParticles(14);
-                        string? catchCap = _sound.PlayInteraction("pet", "starcatch");
-                        ShowBubble(catchCap ?? _quotes.Pick("starCatch"), 4.6);
-                        AddAffection(5, isStarCatch: true);
+                        PlayLineWithCustomPriority("pet", "starcatch", "starCatch", 4.6);
+                        AddAffection(5, "star", 10.0, isStarCatch: true);
                         _stateRevertTimer.Stop();
                         _stateRevertTimer.Interval = TimeSpan.FromSeconds(3.8);
                         _stateRevertTimer.Start();
@@ -2066,6 +2250,8 @@ public partial class MainWindow : Window
             {
                 UseShellExecute = true
             });
+            _sound.PlayChimeOnly("peek");
+            ShowBubble("已打开私人台词文件～修改或新增句子后保存，就会优先显示你的专属台词哦✨", 5.2);
         }
         catch (Exception ex)
         {
@@ -2214,6 +2400,11 @@ public partial class MainWindow : Window
 
     private Drawing.Icon CreateTrayIcon()
     {
+        string icoPath = Path.Combine(_baseDir, "Assets", "app.ico");
+        if (File.Exists(icoPath))
+        {
+            try { return new Drawing.Icon(icoPath, 32, 32); } catch { }
+        }
         string iconPng = Path.Combine(_baseDir, "Assets", "idle.png");
         if (File.Exists(iconPng))
         {

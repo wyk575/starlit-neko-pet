@@ -18,6 +18,8 @@ public sealed class SoundManager : IDisposable
     private readonly MediaPlayer _voicePlayer = new();
     private readonly DispatcherTimer _voiceDelayTimer;
     private string? _pendingVoicePath;
+    private long _lastChimeTickMs;
+    private long _lastVoiceTickMs;
 
     public bool Enabled { get; set; } = true;
     public double Volume { get; set; } = 0.75;
@@ -87,8 +89,11 @@ public sealed class SoundManager : IDisposable
     public void PlayChimeOnly(string chimeKey)
     {
         if (!Enabled) return;
+        long now = Environment.TickCount64;
+        if (now - _lastChimeTickMs < 150) return;
         if (_chimes.TryGetValue(chimeKey, out string? path))
         {
+            _lastChimeTickMs = now;
             PlayOn(_chimePlayer, path, Math.Clamp(Volume * 0.60, 0.0, 1.0));
         }
     }
@@ -99,8 +104,10 @@ public sealed class SoundManager : IDisposable
     /// </summary>
     public string? PlayInteraction(string chimeKey, string? voiceCategory = null)
     {
-        if (Enabled && _chimes.TryGetValue(chimeKey, out string? chimePath))
+        long now = Environment.TickCount64;
+        if (Enabled && now - _lastChimeTickMs >= 150 && _chimes.TryGetValue(chimeKey, out string? chimePath))
         {
+            _lastChimeTickMs = now;
             PlayOn(_chimePlayer, chimePath, Math.Clamp(Volume * 0.50, 0.0, 1.0));
         }
 
@@ -109,8 +116,9 @@ public sealed class SoundManager : IDisposable
         string? voicePath = PickVoice(voiceCategory);
         if (voicePath == null) return null;
 
-        if (Enabled)
+        if (Enabled && now - _lastVoiceTickMs >= 300)
         {
+            _lastVoiceTickMs = now;
             _voiceDelayTimer.Stop();
             _pendingVoicePath = voicePath;
             _voiceDelayTimer.Start();

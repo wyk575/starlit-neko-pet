@@ -46,6 +46,12 @@ public partial class SettingsWindow : Window
                 ? $"{aff.Points} / {aff.NextTierMin.Value}"
                 : $"{aff.Points} (MAX)";
             AffectionStatsText.Text = $"🐟 投喂 {aff.SnacksFed} 次 · ✨ 抓星星 {aff.StarsCaught} 次";
+            if (aff.IsMaxLevel)
+                AffectionDailyText.Text = "✦ 已达成永恒满羁绊，每天都会一直宠着你～";
+            else if (aff.DailyGained >= aff.DailyCap)
+                AffectionDailyText.Text = $"✦ 今日心动已满 (+{aff.DailyGained} / {aff.DailyCap}) · 明天继续攒星光哦";
+            else
+                AffectionDailyText.Text = $"今日心动 +{aff.DailyGained} / {aff.DailyCap}（每天零点重置）";
             _lastAffectionProgress = aff.Progress;
             UpdateAffectionBarWidth();
 

@@ -42,8 +42,11 @@ public sealed class QuoteManager
     private readonly string _defaultPath;
     private readonly string _userPath;
     private readonly Random _rng = new();
-    private readonly Dictionary<string, string> _lastPicked = new();
+    private readonly Dictionary<string, string> _lastPicked = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, string> _lastCustomPicked = new(StringComparer.OrdinalIgnoreCase);
 
+    private QuoteBook _defaultBook = new();
+    private QuoteBook? _userBook;
     private QuoteBook _mergedBook = new();
     private DateTime _lastDefaultWriteUtc = DateTime.MinValue;
     private DateTime _lastUserWriteUtc = DateTime.MinValue;
@@ -51,6 +54,7 @@ public sealed class QuoteManager
 
     public string DefaultQuotesPath => _defaultPath;
     public string UserQuotesPath => _userPath;
+    public string? LastUserJsonError { get; private set; }
 
     public QuoteManager(string defaultQuotesPath, string userDataDir)
     {
@@ -80,25 +84,59 @@ public sealed class QuoteManager
         return _userPath;
     }
 
-    private static QuoteBook? TryReadBook(string path)
+    private static QuoteBook? TryReadBook(string path, out string? error)
     {
+        error = null;
         try
         {
             if (!File.Exists(path)) return null;
             string json = File.ReadAllText(path);
             return JsonSerializer.Deserialize<QuoteBook>(json, ReadOptions);
         }
-        catch
+        catch (Exception ex)
         {
+            error = ex.Message;
             return null;
         }
     }
 
     private static List<string> PickOverride(List<string>? userList, List<string>? defaultList)
     {
-        if (userList is { Count: > 0 }) return userList;
+        if (userList is { Count: > 0 })
+        {
+            var cleaned = userList.Where(s => !string.IsNullOrWhiteSpace(s)).Select(s => s.Trim()).ToList();
+            if (cleaned.Count > 0) return cleaned;
+        }
         return defaultList ?? [];
     }
+
+    private static List<string> GetList(QuoteBook book, string category) => category switch
+    {
+        "pet" => book.Pet,
+        "shy" => book.Shy,
+        "sweet" => book.Sweet,
+        "wink" => book.Wink,
+        "eat" => book.Eat,
+        "stretch" => book.Stretch,
+        "curious" => book.Curious,
+        "wave" => book.Wave,
+        "peek" => book.Peek,
+        "combo" => book.Combo,
+        "coding" => book.Coding,
+        "night" => book.Night,
+        "wake" => book.Wake,
+        "sleep" => book.Sleep,
+        "drag" => book.Drag,
+        "sweetHigh" => book.SweetHigh,
+        "starCatch" => book.StarCatch,
+        "breakReminder" => book.BreakReminder,
+        "nightReminder" => book.NightReminder,
+        "run" => book.Run,
+        "trip" => book.Trip,
+        "dance" => book.Dance,
+        "pout" => book.Pout,
+        _ => book.Sweet
+    };
 
     public void ReloadIfNeeded(bool force = false)
     {
@@ -115,10 +153,21 @@ public sealed class QuoteManager
             return;
         }
 
-        var defBook = TryReadBook(_defaultPath) ?? new QuoteBook();
-        var usrBook = userExists ? TryReadBook(_userPath) : null;
+        _defaultBook = TryReadBook(_defaultPath, out _) ?? new QuoteBook();
+        if (userExists)
+        {
+            _userBook = TryReadBook(_userPath, out string? usrErr);
+            LastUserJsonError = usrErr;
+        }
+        else
+        {
+            _userBook = null;
+            LastUserJsonError = null;
+        }
 
-        // If user edited invalid JSON temporarily, fall back cleanly to default book (or previous valid merge)
+        var defBook = _defaultBook;
+        var usrBook = _userBook;
+
         _mergedBook = new QuoteBook
         {
             Pet = PickOverride(usrBook?.Pet, defBook.Pet),
@@ -151,53 +200,74 @@ public sealed class QuoteManager
         _lastUserExisted = userExists;
     }
 
-    public string Pick(string category)
+    private string PickNoRepeat(List<string> pool, string category, Dictionary<string, string> lastMap)
     {
-        ReloadIfNeeded();
-        List<string> pool = category switch
-        {
-            "pet" => _mergedBook.Pet,
-            "shy" => _mergedBook.Shy,
-            "sweet" => _mergedBook.Sweet,
-            "wink" => _mergedBook.Wink,
-            "eat" => _mergedBook.Eat,
-            "stretch" => _mergedBook.Stretch,
-            "curious" => _mergedBook.Curious,
-            "wave" => _mergedBook.Wave,
-            "peek" => _mergedBook.Peek,
-            "combo" => _mergedBook.Combo,
-            "coding" => _mergedBook.Coding,
-            "night" => _mergedBook.Night,
-            "wake" => _mergedBook.Wake,
-            "sleep" => _mergedBook.Sleep,
-            "drag" => _mergedBook.Drag,
-            "sweetHigh" => _mergedBook.SweetHigh,
-            "starCatch" => _mergedBook.StarCatch,
-            "breakReminder" => _mergedBook.BreakReminder,
-            "nightReminder" => _mergedBook.NightReminder,
-            "run" => _mergedBook.Run,
-            "trip" => _mergedBook.Trip,
-            "dance" => _mergedBook.Dance,
-            "pout" => _mergedBook.Pout,
-            _ => _mergedBook.Sweet
-        };
-
-        if (pool.Count == 0)
-            pool = _mergedBook.Sweet.Count > 0 ? _mergedBook.Sweet : ["喵～我一直在这里陪着你呢！"];
-
         if (pool.Count == 1) return pool[0];
-
-        _lastPicked.TryGetValue(category, out string? prev);
+        lastMap.TryGetValue(category, out string? prev);
         for (int attempt = 0; attempt < 5; attempt++)
         {
             string candidate = pool[_rng.Next(pool.Count)];
             if (candidate != prev)
             {
-                _lastPicked[category] = candidate;
+                lastMap[category] = candidate;
                 return candidate;
             }
         }
         return pool[_rng.Next(pool.Count)];
+    }
+
+    /// <summary>
+    /// Prioritizes custom/modified lines saved in quotes.local.json.
+    /// Returns 100% custom when all default lines in this category were replaced,
+    /// otherwise prefers custom additions/edits at `preferChance` (default 78%).
+    /// Returns null when the category matches the default quotes unchanged.
+    /// </summary>
+    public string? TryPickCustom(string category, double preferChance = 0.78)
+    {
+        ReloadIfNeeded();
+        if (_userBook == null) return null;
+
+        var usrList = GetList(_userBook, category);
+        var cleanUsr = usrList
+            .Where(s => !string.IsNullOrWhiteSpace(s))
+            .Select(s => s.Trim())
+            .ToList();
+        if (cleanUsr.Count == 0) return null;
+
+        var defList = GetList(_defaultBook, category);
+        var defSet = new HashSet<string>(
+            defList.Where(s => !string.IsNullOrWhiteSpace(s)).Select(s => s.Trim()),
+            StringComparer.Ordinal);
+
+        var customOnly = cleanUsr.Where(s => !defSet.Contains(s)).ToList();
+        bool allCustom = customOnly.Count == cleanUsr.Count;
+        bool trimmedList = customOnly.Count == 0 && cleanUsr.Count < defSet.Count;
+
+        if (allCustom)
+            return PickNoRepeat(cleanUsr, category, _lastCustomPicked);
+
+        if (customOnly.Count > 0)
+            return _rng.NextDouble() < preferChance
+                ? PickNoRepeat(customOnly, category, _lastCustomPicked)
+                : null;
+
+        if (trimmedList)
+            return _rng.NextDouble() < preferChance
+                ? PickNoRepeat(cleanUsr, category, _lastCustomPicked)
+                : null;
+
+        return null;
+    }
+
+    public string Pick(string category)
+    {
+        ReloadIfNeeded();
+        List<string> pool = GetList(_mergedBook, category);
+
+        if (pool.Count == 0)
+            pool = _mergedBook.Sweet.Count > 0 ? _mergedBook.Sweet : ["喵～我一直在这里陪着你呢！"];
+
+        return PickNoRepeat(pool, category, _lastPicked);
     }
 
     public string PickIdleAmbient()
