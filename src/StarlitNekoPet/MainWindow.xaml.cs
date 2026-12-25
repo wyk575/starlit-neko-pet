@@ -657,12 +657,13 @@ public partial class MainWindow : Window
         _bubbleHideTimer.Start();
     }
 
-    private void PlayLineWithCustomPriority(string chimeKey, string? voiceCategory, string quoteCategory, double bubbleSec = 4.2)
+    private void PlayLineWithCustomPriority(string chimeKey, string? voiceCategory, string quoteCategory, double bubbleSec = 4.2, bool forceOverride = false)
     {
         string? custom = _quotes.TryPickCustom(quoteCategory);
         if (custom != null)
         {
-            _sound.PlayChimeOnly(chimeKey);
+            if (forceOverride) _sound.StopVoiceNow();
+            _sound.PlayChimeOnly(chimeKey, forceOverride);
             ShowBubble(custom, bubbleSec);
             return;
         }
@@ -671,14 +672,15 @@ public partial class MainWindow : Window
             && !string.Equals(_lastReportedQuoteError, _quotes.LastUserJsonError, StringComparison.Ordinal))
         {
             _lastReportedQuoteError = _quotes.LastUserJsonError;
-            _sound.PlayChimeOnly("peek");
+            if (forceOverride) _sound.StopVoiceNow();
+            _sound.PlayChimeOnly("peek", forceOverride);
             ShowBubble("私人台词文件 quotes.local.json 格式好像写错了一点点，暂时先用默认台词啦～检查下逗号和引号哦！", 6.0);
             return;
         }
         if (string.IsNullOrEmpty(_quotes.LastUserJsonError))
             _lastReportedQuoteError = null;
 
-        string? cap = _sound.PlayInteraction(chimeKey, voiceCategory);
+        string? cap = _sound.PlayInteraction(chimeKey, voiceCategory, forceOverride);
         ShowBubble(cap ?? _quotes.Pick(quoteCategory), bubbleSec);
     }
 
@@ -729,8 +731,7 @@ public partial class MainWindow : Window
             SetState(_rng.NextDouble() < 0.5 ? PetState.Pout : PetState.Trip);
             TriggerSquash(0.16);
             SpawnTripStars();
-            _sound.PlayChimeOnly("trip");
-            ShowBubble("喂喂喂！点太快猫猫要转晕啦，歇两秒再摸嘛！(>_<)", 3.2);
+            PlayLineWithCustomPriority("trip", "dizzy", "dizzy", 3.4, forceOverride: true);
             _stateRevertTimer.Interval = TimeSpan.FromSeconds(2.8);
             _stateRevertTimer.Start();
             return;

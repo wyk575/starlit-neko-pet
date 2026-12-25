@@ -86,14 +86,25 @@ public sealed class SoundManager : IDisposable
         }
     }
 
-    public void PlayChimeOnly(string chimeKey)
+    public void StopVoiceNow()
+    {
+        _voiceDelayTimer.Stop();
+        _pendingVoicePath = null;
+        try { _voicePlayer.Stop(); } catch { }
+    }
+
+    public void PlayChimeOnly(string chimeKey, bool forceOverride = false)
     {
         if (!Enabled) return;
         long now = Environment.TickCount64;
-        if (now - _lastChimeTickMs < 150) return;
+        if (!forceOverride && now - _lastChimeTickMs < 150) return;
         if (_chimes.TryGetValue(chimeKey, out string? path))
         {
             _lastChimeTickMs = now;
+            if (forceOverride)
+            {
+                try { _chimePlayer.Stop(); } catch { }
+            }
             PlayOn(_chimePlayer, path, Math.Clamp(Volume * 0.60, 0.0, 1.0));
         }
     }
@@ -101,11 +112,20 @@ public sealed class SoundManager : IDisposable
     /// <summary>
     /// Plays the chime and a random voice line in the given category.
     /// Returns the exact caption matching the selected voice line so the speech bubble stays synced!
+    /// Set forceOverride=true to immediately cut off any currently playing chime/voice (e.g. dizzy warning).
     /// </summary>
-    public string? PlayInteraction(string chimeKey, string? voiceCategory = null)
+    public string? PlayInteraction(string chimeKey, string? voiceCategory = null, bool forceOverride = false)
     {
         long now = Environment.TickCount64;
-        if (Enabled && now - _lastChimeTickMs >= 150 && _chimes.TryGetValue(chimeKey, out string? chimePath))
+        if (forceOverride)
+        {
+            _voiceDelayTimer.Stop();
+            _pendingVoicePath = null;
+            try { _voicePlayer.Stop(); } catch { }
+            try { _chimePlayer.Stop(); } catch { }
+        }
+
+        if (Enabled && (forceOverride || now - _lastChimeTickMs >= 150) && _chimes.TryGetValue(chimeKey, out string? chimePath))
         {
             _lastChimeTickMs = now;
             PlayOn(_chimePlayer, chimePath, Math.Clamp(Volume * 0.50, 0.0, 1.0));
@@ -116,7 +136,7 @@ public sealed class SoundManager : IDisposable
         string? voicePath = PickVoice(voiceCategory);
         if (voicePath == null) return null;
 
-        if (Enabled && now - _lastVoiceTickMs >= 300)
+        if (Enabled && (forceOverride || now - _lastVoiceTickMs >= 300))
         {
             _lastVoiceTickMs = now;
             _voiceDelayTimer.Stop();

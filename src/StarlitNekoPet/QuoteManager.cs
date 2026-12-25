@@ -28,6 +28,7 @@ public sealed class QuoteBook
     public List<string> Trip { get; set; } = [];
     public List<string> Dance { get; set; } = [];
     public List<string> Pout { get; set; } = [];
+    public List<string> Dizzy { get; set; } = [];
 }
 
 public sealed class QuoteManager
@@ -135,6 +136,7 @@ public sealed class QuoteManager
         "trip" => book.Trip,
         "dance" => book.Dance,
         "pout" => book.Pout,
+        "dizzy" => book.Dizzy,
         _ => book.Sweet
     };
 
@@ -193,6 +195,7 @@ public sealed class QuoteManager
             Trip = PickOverride(usrBook?.Trip, defBook.Trip),
             Dance = PickOverride(usrBook?.Dance, defBook.Dance),
             Pout = PickOverride(usrBook?.Pout, defBook.Pout),
+            Dizzy = PickOverride(usrBook?.Dizzy, defBook.Dizzy),
         };
 
         _lastDefaultWriteUtc = defWrite;
