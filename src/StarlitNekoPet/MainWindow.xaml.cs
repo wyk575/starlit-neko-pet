@@ -60,6 +60,7 @@ public sealed class PetSettings
     public int StarsCaughtCount { get; set; } = 0;
     public string LastAffectionDate { get; set; } = "";
     public int DailyAffectionGained { get; set; } = 0;
+    public VoiceSourceMode VoiceMode { get; set; } = VoiceSourceMode.CustomFirst;
 }
 
 public readonly record struct AffectionStatus(
@@ -108,6 +109,7 @@ public partial class MainWindow : Window
 
     private int _currentSizePercent = 100;
     private SettingsWindow? _settingsWindow;
+    private QuotesEditorWindow? _quotesWindow;
     private readonly Dictionary<string, DateTime> _affectionCooldowns = new(StringComparer.OrdinalIgnoreCase);
     private bool _notifiedDailyCapToday;
     private string? _lastReportedQuoteError;
@@ -143,6 +145,8 @@ public partial class MainWindow : Window
 
     public PetSettings CurrentSettings => _settings;
     public int CurrentSizePercent => _currentSizePercent;
+    public QuoteManager QuoteManager => _quotes;
+    public SoundManager SoundManager => _sound;
 
     private readonly string _baseDir;
     private readonly string _userDataDir;
@@ -246,7 +250,7 @@ public partial class MainWindow : Window
         _settingsPath = Path.Combine(_userDataDir, "settings.json");
         MigrateLegacySettingsIfNeeded();
         _quotes = new QuoteManager(Path.Combine(_baseDir, "quotes.json"), _userDataDir);
-        _sound = new SoundManager(_baseDir);
+        _sound = new SoundManager(_baseDir, _userDataDir);
 
         LoadSprites();
         if (!_sprites.ContainsKey(PetState.Idle))
@@ -278,6 +282,7 @@ public partial class MainWindow : Window
         EnsureDailyAffectionDate();
         _sound.Enabled = _settings.SoundEnabled;
         _sound.Volume = Math.Clamp(_settings.SoundVolume, 0.0, 1.0);
+        _sound.VoiceMode = _settings.VoiceMode;
         ApplySizePercent(ResolveInitialSizePercent(), save: false);
         Topmost = _settings.Topmost;
         RestoreOrSnapPosition();
@@ -316,7 +321,7 @@ public partial class MainWindow : Window
         _peekRetractTimer.Tick += (_, _) =>
         {
             _peekRetractTimer.Stop();
-            if (_dockEdge != DockEdge.None && _isPeekExpanded && !_isDragging && !_isMenuOpen && _settingsWindow == null && !PetImage.IsMouseOver)
+            if (_dockEdge != DockEdge.None && _isPeekExpanded && !_isDragging && !_isMenuOpen && _settingsWindow == null && _quotesWindow == null && !PetImage.IsMouseOver)
             {
                 _isPeekExpanded = false;
                 if (_state != PetState.Sleep)
@@ -659,6 +664,23 @@ public partial class MainWindow : Window
 
     private void PlayLineWithCustomPriority(string chimeKey, string? voiceCategory, string quoteCategory, double bubbleSec = 4.2, bool forceOverride = false)
     {
+        // 1. Custom imported voice takes priority when enabled & available for this action!
+        if (_sound.VoiceMode != VoiceSourceMode.OfficialOnly
+            && !string.IsNullOrEmpty(voiceCategory)
+            && _sound.HasCustomVoices(voiceCategory))
+        {
+            string? voiceCap = _sound.PlayInteraction(chimeKey, voiceCategory, forceOverride, out bool usedCustom);
+            if (usedCustom)
+            {
+                string bubble = !string.IsNullOrWhiteSpace(voiceCap)
+                    ? voiceCap
+                    : (_quotes.TryPickCustom(quoteCategory) ?? _quotes.Pick(quoteCategory));
+                ShowBubble(bubble, bubbleSec);
+                return;
+            }
+        }
+
+        // 2. Otherwise check customized text lines from quotes.local.json
         string? custom = _quotes.TryPickCustom(quoteCategory);
         if (custom != null)
         {
@@ -668,18 +690,20 @@ public partial class MainWindow : Window
             return;
         }
 
+        // 3. Warn once if quotes.local.json has a syntax error
         if (!string.IsNullOrEmpty(_quotes.LastUserJsonError)
             && !string.Equals(_lastReportedQuoteError, _quotes.LastUserJsonError, StringComparison.Ordinal))
         {
             _lastReportedQuoteError = _quotes.LastUserJsonError;
             if (forceOverride) _sound.StopVoiceNow();
             _sound.PlayChimeOnly("peek", forceOverride);
-            ShowBubble("私人台词文件 quotes.local.json 格式好像写错了一点点，暂时先用默认台词啦～检查下逗号和引号哦！", 6.0);
+            ShowBubble("私人台词文件格式好像写错了一点点，打开「台词与私人语音工坊」直接编辑就绝不会出错啦！", 6.0);
             return;
         }
         if (string.IsNullOrEmpty(_quotes.LastUserJsonError))
             _lastReportedQuoteError = null;
 
+        // 4. Official synced voice + bubble (or chime only in CustomOnly mode)
         string? cap = _sound.PlayInteraction(chimeKey, voiceCategory, forceOverride);
         ShowBubble(cap ?? _quotes.Pick(quoteCategory), bubbleSec);
     }
@@ -1862,7 +1886,7 @@ public partial class MainWindow : Window
 
     private void PetImage_MouseLeave(object sender, MouseEventArgs e)
     {
-        if (_dockEdge != DockEdge.None && _isPeekExpanded && !_isDragging && !_isMenuOpen && _settingsWindow == null)
+        if (_dockEdge != DockEdge.None && _isPeekExpanded && !_isDragging && !_isMenuOpen && _settingsWindow == null && _quotesWindow == null)
         {
             _peekRetractTimer.Stop();
             _peekRetractTimer.Start();
@@ -2112,7 +2136,60 @@ public partial class MainWindow : Window
         SyncMenuChecks();
     }
 
-    public void OpenUserQuotesFromSettings() => OpenQuotesFile();
+    public void SetVoiceMode(VoiceSourceMode mode)
+    {
+        _settings.VoiceMode = mode;
+        _sound.VoiceMode = mode;
+        SaveSettings();
+        _settingsWindow?.RefreshFromOwner();
+        _quotesWindow?.RefreshVoiceModeOnly();
+    }
+
+    public void OpenQuotesEditor()
+    {
+        _peekRetractTimer.Stop();
+        if (_quotesWindow != null)
+        {
+            if (!_quotesWindow.IsVisible) _quotesWindow.Show();
+            _quotesWindow.Activate();
+            _quotesWindow.RefreshAll();
+            return;
+        }
+
+        _quotesWindow = new QuotesEditorWindow(this);
+        _quotesWindow.Closed += (_, _) =>
+        {
+            _quotesWindow = null;
+            if (_dockEdge != DockEdge.None && _isPeekExpanded && !PetImage.IsMouseOver && _settingsWindow == null)
+            {
+                _peekRetractTimer.Stop();
+                _peekRetractTimer.Start();
+            }
+        };
+        _quotesWindow.Show();
+        _quotesWindow.Activate();
+    }
+
+    public void OpenUserQuotesFromSettings() => OpenQuotesEditor();
+
+    public void OpenRawQuotesInNotepad() => OpenQuotesFile();
+
+    public void OpenUserDataFolder()
+    {
+        try
+        {
+            _quotes.EnsureUserQuotesFile();
+            _sound.EnsureUserSoundsGuide();
+            Process.Start(new ProcessStartInfo("explorer.exe", $"\"{_userDataDir}\"")
+            {
+                UseShellExecute = true
+            });
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"无法打开本地数据目录：{ex.Message}", "星夜猫耳桌宠");
+        }
+    }
 
     public async Task<UpdateCheckResult> CheckForUpdatesAsync(bool showDialogWhenLatest = true)
     {
@@ -2205,8 +2282,8 @@ public partial class MainWindow : Window
 
         _settingsWindow = new SettingsWindow(this);
         var work = SystemParameters.WorkArea;
-        const double estW = 400;
-        const double estH = 660;
+        const double estW = 404;
+        const double estH = 690;
         double desiredX = _dockEdge == DockEdge.Left
             ? work.Left + 240
             : _dockEdge == DockEdge.Right
@@ -2265,6 +2342,8 @@ public partial class MainWindow : Window
         _careTimer.Stop();
         _starToyWindow?.Close();
         _starToyWindow = null;
+        _quotesWindow?.Close();
+        _quotesWindow = null;
         _settingsWindow?.Close();
         _settingsWindow = null;
         SaveSettings();
@@ -2382,7 +2461,7 @@ public partial class MainWindow : Window
         menu.Items.Add(_wpfToggleVisItem);
 
         menu.Items.Add(new Separator());
-        menu.Items.Add(MakeWpfItem("编辑私人台词 (quotes.local.json)", (_, _) => OpenQuotesFile()));
+        menu.Items.Add(MakeWpfItem("台词与私人语音工坊 🎵", (_, _) => OpenQuotesEditor()));
         menu.Items.Add(MakeWpfItem($"检查更新 ({UpdateChecker.CurrentVersionText})", (_, _) => _ = CheckForUpdatesAsync(showDialogWhenLatest: true)));
         menu.Items.Add(MakeWpfItem("退出桌宠", (_, _) => ExitApp()));
 
@@ -2507,7 +2586,7 @@ public partial class MainWindow : Window
         trayMenu.Items.Add(_trayToggleVisItem);
 
         trayMenu.Items.Add(new Forms.ToolStripSeparator());
-        trayMenu.Items.Add("编辑私人台词 (quotes.local.json)", null, (_, _) => Dispatcher.Invoke(OpenQuotesFile));
+        trayMenu.Items.Add("台词与私人语音工坊 🎵", null, (_, _) => Dispatcher.Invoke(OpenQuotesEditor));
         trayMenu.Items.Add($"检查更新 ({UpdateChecker.CurrentVersionText})", null, (_, _) => Dispatcher.Invoke(() => _ = CheckForUpdatesAsync(showDialogWhenLatest: true)));
         trayMenu.Items.Add("退出桌宠", null, (_, _) => Dispatcher.Invoke(ExitApp));
 
@@ -2531,6 +2610,8 @@ public partial class MainWindow : Window
         _careTimer.Stop();
         _starToyWindow?.Close();
         _starToyWindow = null;
+        _quotesWindow?.Close();
+        _quotesWindow = null;
         _settingsWindow?.Close();
         _settingsWindow = null;
         _sound.Dispose();

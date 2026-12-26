@@ -93,6 +93,7 @@ public partial class SettingsWindow : Window
 
             _selectedBreakMinutes = Math.Clamp(s.BreakReminderMinutes, 15, 180);
             UpdateBreakIntervalButtons();
+            UpdateVoiceModeButtons();
         }
         finally
         {
@@ -123,6 +124,28 @@ public partial class SettingsWindow : Window
             btn.BorderBrush = new SolidColorBrush(selected ? Color.FromRgb(154, 224, 255) : Color.FromRgb(76, 69, 130));
             btn.Foreground = new SolidColorBrush(selected ? Colors.White : Color.FromRgb(232, 228, 255));
         }
+    }
+
+    private void UpdateVoiceModeButtons()
+    {
+        var mode = _owner.SoundManager.VoiceMode;
+        Button[] buttons = [VoiceCustomFirstBtn, VoiceOfficialBtn, VoiceCustomOnlyBtn];
+        foreach (var btn in buttons)
+        {
+            if (btn == null) continue;
+            bool selected = int.TryParse(btn.Tag?.ToString(), out int m) && (VoiceSourceMode)m == mode;
+            btn.Background = new SolidColorBrush(selected ? Color.FromRgb(58, 50, 117) : Color.FromRgb(36, 32, 72));
+            btn.BorderBrush = new SolidColorBrush(selected ? Color.FromRgb(154, 224, 255) : Color.FromRgb(76, 69, 130));
+            btn.Foreground = new SolidColorBrush(selected ? Colors.White : Color.FromRgb(232, 228, 255));
+        }
+    }
+
+    private void VoiceModeButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_isSyncing || !IsInitialized) return;
+        if (sender is not Button btn || !int.TryParse(btn.Tag?.ToString(), out int m)) return;
+        _owner.SetVoiceMode((VoiceSourceMode)m);
+        UpdateVoiceModeButtons();
     }
 
     private void UpdateVolumeLabel(int percent, bool enabled)

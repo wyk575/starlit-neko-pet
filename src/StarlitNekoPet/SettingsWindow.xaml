@@ -466,6 +466,25 @@
                                     PreviewMouseLeftButtonUp="VolumeSlider_PreviewMouseLeftButtonUp"
                                     PreviewKeyUp="VolumeSlider_PreviewKeyUp"
                                     Thumb.DragCompleted="VolumeSlider_DragCompleted" />
+
+                            <Grid Margin="0,7,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="8" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="5" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="5" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="语音来源"
+                                           Foreground="#BFB9E6"
+                                           FontSize="11.5"
+                                           VerticalAlignment="Center" />
+                                <Button x:Name="VoiceCustomFirstBtn" Grid.Column="2" Content="私人优先" Tag="0" Padding="4,3.5" FontSize="11" Style="{StaticResource StarlitChipButtonStyle}" Click="VoiceModeButton_Click" />
+                                <Button x:Name="VoiceOfficialBtn" Grid.Column="4" Content="官方语音" Tag="1" Padding="4,3.5" FontSize="11" Style="{StaticResource StarlitChipButtonStyle}" Click="VoiceModeButton_Click" />
+                                <Button x:Name="VoiceCustomOnlyBtn" Grid.Column="6" Content="仅私人+风铃" Tag="2" Padding="4,3.5" FontSize="11" Style="{StaticResource StarlitChipButtonStyle}" Click="VoiceModeButton_Click" />
+                            </Grid>
                         </StackPanel>
                     </Border>
 
@@ -653,8 +672,8 @@
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
                 <Button Grid.Column="0"
-                        Content="编辑私人台词"
-                        Padding="13,7"
+                        Content="台词与语音工坊"
+                        Padding="12,7"
                         Style="{StaticResource StarlitChipButtonStyle}"
                         Click="EditQuotesButton_Click" />
                 <Button x:Name="CheckUpdateButton"
